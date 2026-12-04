@@ -151,13 +151,24 @@ verbatim and adds one set of rules per case: update, create, link fix-up. `CHECK
 `<guidelines>` too, so it can tell the repo's voice from a style problem, and its style modes are
 always `should`.
 
+Lines the tool adds or rewrites never show how a secret's value is made; untouched lines stay as
+they are. Under "Rules for every doc", `WRITER_SYSTEM` tells the writer to name a secret's
+variable (API key, token, signing key, password) and its requirements (length, format, where it
+is used), never the command or snippet that generates its value and no sample secret value, and
+to point the reader to `.env.example` or their own tooling. The update rule to keep every true
+fact, command, path and link target has a carve-out for this: a secret-generating command on a
+line the writer rewrites is dropped. `CHECKER_SYSTEM` flags such a command or sample value on
+added lines, or anywhere in a create, as `must`, even when the replaced line showed the same
+command, and dropping one is never mode 4.
+
 Prompt prose follows the same rules as the docs. `test/prompts.test.mjs` scans every prompt for en
 and em dashes, for `--` in prose and for the shouted `ONLY`, `COMPLETE`, `NOT` and `NEVER`. It
 also pins the `DOC_STYLE` precedence paragraph and both hard rules, that `WRITER_SYSTEM` contains
 `DOC_STYLE` and no "two hyphens" instruction, that the checker no longer lists "model or vendor
 names" as a violation, that `correctionPart` applies style notes only to lines already changed,
-that `checkerUser` renders `<guidelines>` first, and the four-backtick output contract that
-`parseWriterOutput` depends on.
+that `checkerUser` renders `<guidelines>` first, the secret rule and its carve-out in
+`WRITER_SYSTEM` with the matching `must` paragraph in `CHECKER_SYSTEM`, and the four-backtick
+output contract that `parseWriterOutput` depends on.
 
 Other suites pin phrases the parsers and the plan rely on: the JSON action shape in
 `triage.test.mjs`, the delete rules in `checker.test.mjs`, the writer's link rules in
