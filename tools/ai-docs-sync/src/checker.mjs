@@ -29,6 +29,9 @@ For edits, look for exactly these failure modes, in priority order:
    since the repository's voice wins. A model or vendor name is a problem only when it appears
    as the author of the text; a doc may say that a tool calls a model. Code already checks
    dashes and attribution, so do not report them.
+Also flag, on added lines or the whole doc for a create, a command or snippet that generates a
+secret's value (API key, token, signing key, password) or a sample secret value. Always "must",
+even when the line it replaces showed the same command; dropping such a command is never mode 4.
 
 For action="create" (a new file), also look for:
 8. A scope that duplicates a doc already in the manifest (the note names that doc).
