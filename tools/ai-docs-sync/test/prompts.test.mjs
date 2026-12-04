@@ -36,6 +36,9 @@ describe('prompt text', () => {
     assert.match(WRITER_SYSTEM, /rewrite it around its main point/);
     assert.match(WRITER_SYSTEM, /Creating a doc \(Action: create\):\n- Give the page one job/);
     assert.match(WRITER_SYSTEM, /nor its habits/);
+    assert.match(WRITER_SYSTEM, /never the command or snippet that generates its value/);
+    assert.match(WRITER_SYSTEM, /no sample secret values\. Point the reader to\s+`\.env\.example` or their own tooling/);
+    assert.match(WRITER_SYSTEM, /Keep every true fact, command, path and link target, except a command that generates a secret\s+on a line you rewrite: drop it/);
     assert.match(WRITER_SYSTEM, /Link fix-ups and index updates[^\n]*:\n- Change only the sentence that holds the link/);
     assert.match(WRITER_SYSTEM, /opens with four\nbackticks on its own line \(````markdown\)/, 'output contract unchanged');
   });
@@ -56,6 +59,8 @@ describe('prompt text', () => {
     assert.match(CHECKER_SYSTEM, /Code already checks\s+dashes and attribution/);
     assert.match(CHECKER_SYSTEM, /Style issues \(modes 7, 10 and 11\) alone never make a verdict "revise" or "drop"/);
     assert.match(CHECKER_SYSTEM, /invented\s+reason or number/);
+    assert.match(CHECKER_SYSTEM, /generates a\s+secret's value[^]*or a sample secret value\. Always "must"/);
+    assert.match(CHECKER_SYSTEM, /dropping such a command is never mode 4/);
     assert.match(CHECKER_SYSTEM, /"verdict": "ok" \| "revise" \| "drop"/, 'JSON shape unchanged');
   });
 

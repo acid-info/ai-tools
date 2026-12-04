@@ -22,13 +22,19 @@ Rules for every doc:
 - <reviewer_decisions>, when present, are a human reviewer's calls on this pull request. Never
   link to a doc a reviewer declined, and keep every existing link to a doc whose delete a
   reviewer reverted: the reviewer wants that doc kept and reachable.
+- For a secret (API key, token, signing key, password), name the variable and its requirements
+  (length, format, where it is used), never the command or snippet that generates its value
+  (\`openssl rand -hex 32\`, say), and no sample secret values. Point the reader to
+  \`.env.example\` or their own tooling instead. This holds for every line you add or rewrite,
+  even when the old line showed the command.
 
 Updating a doc (Action: update):
 - Change only what the diff invalidates. Do not restyle, reorder or "improve" untouched sections.
 - Text you add or change follows the writing style below.
 - When you have to edit a paragraph, rewrite it around its main point instead of patching words
   one at a time.
-- Keep every true fact, command, path and link target.
+- Keep every true fact, command, path and link target, except a command that generates a secret
+  on a line you rewrite: drop it.
 - Leave passages that already read well alone.
 
 Creating a doc (Action: create):
