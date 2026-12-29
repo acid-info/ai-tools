@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { createGitHub } from '#core/github.mjs';
 import { anthropicCall, openaiCall } from '#core/providers.mjs';
 
+import { parseRawDiff } from './commit.mjs';
 import { gitAuthEnv } from './git.mjs';
 
 // Every side effect the stages need: git and files in the checkout, GitHub, and the model APIs.
@@ -19,7 +20,7 @@ export function createRuntime({ root, githubToken, commitToken, anthropicKey, op
       encoding: buffer ? 'buffer' : 'utf8',
       maxBuffer: 512 * 1024 * 1024,
       input,
-      env: env ? { ...process.env, ...env } : undefined,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1', ...env },
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', quiet ? 'ignore' : 'inherit'],
     });
     return raw || buffer ? out : out.replace(/\n$/, '');
@@ -38,10 +39,7 @@ export function createRuntime({ root, githubToken, commitToken, anthropicKey, op
   // no separate commit token, e.g. in a local run.
   const ghCommit = commitToken ? createGitHub({ token: commitToken, onRetry: warn }).request : null;
 
-  // Pushes from a throwaway repo that borrows the checkout's objects: setup_command can write hooks
-  // and config into .git, and none of it may run next to the token. `fetch` first fetches a commit
-  // that exists only on GitHub, so the push can name it.
-  function pushWithToken(args, { fetch: [fetchUrl, fetchSha] = [] } = {}) {
+  function withTokenRepo(url, run) {
     const objects = resolve(root, git(['rev-parse', '--git-path', 'objects']));
     const dir = mkdtempSync(join(tmpdir(), 'ai-docs-sync-push-'));
     try {
@@ -49,13 +47,41 @@ export function createRuntime({ root, githubToken, commitToken, anthropicKey, op
       mkdirSync(join(dir, 'refs'));
       writeFileSync(join(dir, 'objects', 'info', 'alternates'), `${objects}\n`);
       writeFileSync(join(dir, 'HEAD'), 'ref: refs/heads/main\n');
-      writeFileSync(join(dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = true\n');
-      const env = { GIT_DIR: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', ...gitAuthEnv(githubToken) };
-      if (fetchSha) git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', fetchUrl, fetchSha], { env });
-      git(['push', '--quiet', ...args], { env });
+      writeFileSync(join(dir, 'config'), `[core]\n\trepositoryformatversion = 0\n\tbare = true\n[remote "origin"]\n\turl = ${url}\n\tpromisor = true\n\tpartialclonefilter = blob:none\n`);
+      const env = { GIT_DIR: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_NO_LAZY_FETCH: '0', ...gitAuthEnv(githubToken) };
+      run(env, objects);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  // Pushes from a throwaway repo that borrows the checkout's objects: setup_command can write hooks
+  // and config into .git, and none of it may run next to the token. `fetch` first fetches a commit
+  // that exists only on GitHub, so the push can name it.
+  function pushWithToken(url, refspec, { force = '--force', fetch } = {}) {
+    withTokenRepo(url, (env) => {
+      if (fetch) git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', url, fetch], { env });
+      git(['push', '--quiet', force, url, refspec], { env });
+    });
+  }
+
+  function fetchBlobs(url, ranges) {
+    const changes = ranges.flatMap(([a, b]) => parseRawDiff(git(['diff-tree', '-r', '-z', '--no-renames', a, b], { raw: true })));
+    const sides = changes.flatMap((c) => [[c.srcMode, c.srcSha], [c.dstMode, c.dstSha]]);
+    const wanted = new Set(sides.filter(([mode]) => /^1[02]/.test(mode)).map(([, sha]) => sha));
+    if (!wanted.size) return;
+    const missing = git(['cat-file', '--batch-check'], { input: `${[...wanted].join('\n')}\n` })
+      .split('\n')
+      .filter((line) => line.endsWith(' missing'))
+      .map((line) => line.split(' ')[0]);
+    if (!missing.length) return;
+    log(`Fetching ${missing.length} blob(s) the checkout left out`);
+    withTokenRepo(url, (env, objects) =>
+      git(['-c', 'fetch.negotiationAlgorithm=noop', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', '--filter=blob:none', '--stdin', 'origin'], {
+        env: { ...env, GIT_OBJECT_DIRECTORY: objects },
+        input: `${missing.join('\n')}\n`,
+      })
+    );
   }
 
   // `git ls-tree` entry for one path: { mode, blob } or null.
@@ -110,5 +136,5 @@ export function createRuntime({ root, githubToken, commitToken, anthropicKey, op
     return r;
   };
 
-  return { git, gitOk, gh, ghAll, ghCommit, pushWithToken, treeEntry, readCheckout, walkDocs, makeFormatter, callModel };
+  return { git, gitOk, gh, ghAll, ghCommit, pushWithToken, fetchBlobs, treeEntry, readCheckout, walkDocs, makeFormatter, callModel };
 }

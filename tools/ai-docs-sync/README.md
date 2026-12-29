@@ -220,6 +220,9 @@ history in slices.
 - No write credential is left in the checkout, and the token and API keys are hidden from
   `setup_command` and prettier. `setup_command` is not sandboxed, though: if you do not trust
   your install scripts, keep `format_check: off`.
+- The checkout is a partial clone: all files of the target branch and the full commit history, but
+  not the contents of older file versions. A `setup_command` that reads those (`git show` on an
+  old commit, for example) makes git download them without a token, which fails on a private repo.
 - Whoever can push the `ai-docs-sync/v1` tag runs code with `contents: write` in your repo. See
   [Security model](../../README.md#security-model) for who that is.
 

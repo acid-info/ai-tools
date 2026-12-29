@@ -19,7 +19,7 @@ export async function pickRange(ctx) {
   const moveCursor = (why) => {
     if (TRIAGE_ONLY) return log(`${why}. TRIAGE_ONLY: cursor not moved.`);
     if (cursor === head) return log(`${why}. Cursor already at ${head.slice(0, 7)}.`);
-    pushWithToken(['--force', pushUrl, `${head}:${CURSOR_REF}`]);
+    pushWithToken(pushUrl, `${head}:${CURSOR_REF}`);
     log(`${why}. Cursor moved to ${head.slice(0, 7)}.`);
   };
 
