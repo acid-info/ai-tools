@@ -5,8 +5,9 @@ import { buildNarrative, collectPrs } from '../narrative.mjs';
 import { classifyChanges, packDiff } from '../range.mjs';
 
 export async function readChanges(ctx) {
-  const { REPO, TARGET_BRANCH, capped, cfg, from, gh, ghAll, git, head, isEditableDoc, isIgnored, log, moveCursor, warn } = ctx;
+  const { REPO, TARGET_BRANCH, capped, cfg, fetchBlobs, from, gh, ghAll, git, head, isEditableDoc, isIgnored, log, moveCursor, pushUrl, warn } = ctx;
   // 5.4 changed files and free exits
+  fetchBlobs(pushUrl, [[from, 'HEAD']]);
   const changes = parseNameStatus(git(['diff', '--name-status', '-z', '-M', `${from}..HEAD`]));
   const classified = classifyChanges(changes, { isEditableDoc, isIgnored });
   log(`Changed files: ${changes.length} (${classified.docs.length} docs, ${classified.code.length} code, ${classified.ignored.length} ignored)`);

@@ -7,7 +7,7 @@ import { packDiff } from '../range.mjs';
 import { renderStaleBlock } from '../triage.mjs';
 
 export async function carryForward(ctx) {
-  const { REPO, TARGET_BRANCH, cfg, from, gh, git, gitOk, head, isAncestor, isEditableDoc, isEditableDocPath, isIgnored, log, readCheckout, treeEntry } = ctx;
+  const { REPO, TARGET_BRANCH, cfg, fetchBlobs, from, gh, git, gitOk, head, isAncestor, isEditableDoc, isEditableDocPath, isIgnored, log, pushUrl, readCheckout, treeEntry } = ctx;
   // 5.12 step 1: rolling-branch edits overlay the checkout only while their PR is open; merged
   // means they are in the target, closed means "not now".
   const owner = REPO.split('/')[0];
@@ -29,6 +29,7 @@ export async function carryForward(ctx) {
   if (remoteSha) {
     const base = git(['merge-base', 'HEAD', remote]);
     const branchCommits = parseGitLog(git(['log', `--format=${GIT_LOG_FORMAT}`, `${base}..${remote}`]));
+    fetchBlobs(pushUrl, [[base, remote], ...branchCommits.filter((c) => c.parents.length === 1).map((c) => [c.parents[0], c.sha])]);
     const changesOf = (sha) => parseNameStatus(git(['diff-tree', '--no-commit-id', '--name-status', '-r', '-z', '-M', sha]));
     const foreign = foreignBranchCommit(branchCommits, { changesOf, isEditableDoc });
     if (foreign)
@@ -115,6 +116,7 @@ export async function carryForward(ctx) {
     let earlierDiff = '';
     let earlierCommits = [];
     if (earliest !== from && gitOk(['merge-base', '--is-ancestor', earliest, from])) {
+      fetchBlobs(pushUrl, [[earliest, from]]);
       const older = splitUnifiedDiff(git(['diff', '-M', `${earliest}..${from}`])).filter((p) => !isEditableDoc(p.path) && !isIgnored(p.path));
       const packedOld = packDiff(older, cfg.max_stale_diff_tokens);
       for (const p of older) if (packedOld.included.includes(p.path)) earlierByPath.set(p.path, p);

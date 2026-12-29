@@ -110,7 +110,7 @@ export async function publish(ctx) {
   if (!created.verified) warn(`commit ${commit.slice(0, 7)} is not signed (${created.reason}); a "require signed commits" rule will block the PR`);
   // Pushed, not moved through the API, so the lease pins the push to the branch state the
   // ownership check inspected, and a push with DOCS_SYNC_TOKEN still triggers CI.
-  pushWithToken([`--force-with-lease=refs/heads/${cfg.branch}:${remoteSha}`, pushUrl, `${commit}:refs/heads/${cfg.branch}`], { fetch: [pushUrl, commit] });
+  pushWithToken(pushUrl, `${commit}:refs/heads/${cfg.branch}`, { force: `--force-with-lease=refs/heads/${cfg.branch}:${remoteSha}`, fetch: commit });
   log(`Pushed ${cfg.branch} at ${commit.slice(0, 7)}` + (created.verified ? ' (signed by GitHub)' : ''));
 
   let pr = openPr;

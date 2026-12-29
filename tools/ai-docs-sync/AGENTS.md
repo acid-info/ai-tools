@@ -63,6 +63,22 @@ at startup, so child processes never inherit them.
 
 Every affected doc is written; there is no per-run cap.
 
+### Partial clone
+
+The workflow checks the target branch out with `filter: blob:none`: every commit and tree, but
+only the file contents of the target head. The working tree is complete, so `setup_command`,
+prettier and the link checks see every file.
+
+Diffs and rename detection read older contents, so a stage calls `fetchBlobs(pushUrl, ranges)`
+before any `git diff`, `git show` or `git diff-tree -M` over those ranges. It lists the blobs on
+both sides, keeps the ones missing locally and gets them in one authenticated fetch. In a full
+clone nothing is missing and it does nothing.
+
+Every other git call runs with `GIT_NO_LAZY_FETCH=1`. A diff over a range nobody fetched fails
+the run instead of asking GitHub for the contents without credentials, which a private repo
+refuses, and a cursor commit that is not in the clone still counts as "not an ancestor". `gitOk`
+turns any git failure into `false`, so only use it for commands that read commits and trees.
+
 ### Creates
 
 A new doc is created when the change adds a user- or developer-facing surface (an app, package,
@@ -257,10 +273,11 @@ a dry run, a published PR. A failed run leaves it. `TRIAGE_ONLY` never moves it.
   after every model call.
 - The diff, commit messages and PR bodies are data and only ever go in user turns.
 - The writer loads the target branch's guidelines, never a draft from the same run.
-- No write credential is persisted in the checkout. Only the push and cursor-update child
-  processes get a token (`GITHUB_TOKEN`; `COMMIT_TOKEN` is only used for API calls), via env, from
+- No write credential is persisted in the checkout. Only the push, cursor-update and `fetchBlobs`
+  child processes get a token (`GITHUB_TOKEN`; `COMMIT_TOKEN` is only used for API calls), via env, from
   a throwaway git dir that borrows the checkout's objects, so no hook or config written into
-  `.git` runs next to it. `setup_command` is not sandboxed.
+  `.git` runs next to it. `fetchBlobs` writes what it gets into the checkout's objects.
+  `setup_command` is not sandboxed.
 - The force-push target is validated: never the target or default branch, safe charset only.
 
 ## Changing a model
