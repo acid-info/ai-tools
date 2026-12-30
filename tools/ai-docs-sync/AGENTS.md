@@ -286,7 +286,9 @@ Edit `DEFAULTS` in `src/config.mjs`, then check two places in `core/models.mjs`,
 shares:
 
 1. `PRICES`: add the new model, or the cost line reports it as unpriced and leaves it out of the
-   total.
+   total. Set `cacheRead` when cache reads do not cost a tenth of input, and `long` when the vendor
+   charges more above a prompt size: `over` is the threshold in tokens (cached ones included), `in`
+   multiplies the input and cache rates, `out` the output rate.
 2. `EFFORT_MODELS` and `REASONING_MODELS`: regexes gating Anthropic `output_config.effort` and
    OpenAI `reasoning.effort`. A model that does not match silently loses its effort config
    rather than erroring.
