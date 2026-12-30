@@ -45,7 +45,6 @@ export async function writeDocs(ctx) {
   const planned = [...writable, ...indexTasks].map((a) => specFor(a).model);
   const cached = new Set(planned.filter((model, i) => planned.indexOf(model) !== i));
   // { content } with content null when unparseable, or { error } once the call's retries are spent.
-  // An update whose edits do not apply gets one more call, for the whole file.
   const writeDoc = async (a, correction) => {
     const spec = specFor(a);
     const source = correction?.draft ?? readCurrent(a.path) ?? '';

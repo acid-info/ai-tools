@@ -148,8 +148,6 @@ function locate(find, source) {
   return re.test(source) ? { reason: 'not unique' } : { start: first.index, end: first.index + first[0].length };
 }
 
-// The answer to an update, as { content }, or { content: null, reason } when it cannot be applied
-// to `source` with certainty: a tag that is also doc text makes the blocks ambiguous.
 export function parseUpdateOutput(text, source) {
   const fail = (reason) => ({ content: null, reason });
   const out = (text ?? '').replace(/\r\n/g, '\n');
