@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { costOf, effortConfig, isAnthropicModel } from '../models.mjs';
+import { EXPLICIT_CACHE_MODELS, costOf, effortConfig, isAnthropicModel } from '../models.mjs';
 import { parseJsonObject } from '../text.mjs';
 import { usageTable } from '../usage.mjs';
 
@@ -37,6 +37,11 @@ test('a prompt over the threshold, cached tokens included, is billed at the long
     close(costOf(model, at(192_000)), prompt(192_000) + output);
     close(costOf(model, at(192_001)), 2 * prompt(192_001) + 1.5 * output);
   }
+});
+
+test('explicit cache mode is for gpt-5.6 and later', () => {
+  for (const m of ['gpt-5.6-terra', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-7', 'gpt-10-x']) assert.ok(EXPLICIT_CACHE_MODELS.test(m), m);
+  for (const m of ['gpt-5.3-codex', 'gpt-5.4-2026-03-05', 'gpt-5', 'gpt-4.1', 'o3']) assert.ok(!EXPLICIT_CACHE_MODELS.test(m), m);
 });
 
 test('JSON is found in fenced or prose-wrapped answers; inner fences are content', () => {

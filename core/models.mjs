@@ -25,6 +25,7 @@ export const PRICES = {
 export const EFFORT_MODELS = /^claude-(fable-5|mythos-5|opus-(5-5|5|4-[5-8])|sonnet-(5|4-6)|haiku-5-5)\b/;
 // `reasoning.effort` is only accepted by OpenAI reasoning models.
 export const REASONING_MODELS = /^(gpt-[5-9]|o\d)\b/;
+export const EXPLICIT_CACHE_MODELS = /^gpt-(5\.([6-9]|\d{2,})|[6-9]|\d{2,})\b/;
 
 // Anything that is not a Claude model is sent to OpenAI.
 export const isAnthropicModel = (model) => model.startsWith('claude-');
