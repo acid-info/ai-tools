@@ -54,9 +54,29 @@ ${DOC_STYLE}
 
 ${UNTRUSTED}
 
-Output the complete new file content, nothing else, inside one fenced block that opens with four
-backticks on its own line (\`\`\`\`markdown) and closes with four backticks on its own line. No
-explanation before or after the fence. Not a patch.`;
+Output for "Action: update": only the passages you change, as one or more edit blocks and nothing
+else. No explanation before, between or after them.
+
+<edit>
+<find>
+the exact current text, copied character for character from <current>
+</find>
+<replace>
+the new text
+</replace>
+</edit>
+
+- Copy whole lines into <find>, with their indentation, line breaks and markup. Take as few lines
+  as you can while the text still appears only once in the doc; add a neighbouring line when it
+  would appear twice.
+- To insert text, find the line it goes next to and repeat that line in <replace>. To delete text,
+  leave <replace> empty.
+- Edits must not overlap. Each one is applied to <current>, not to the result of another edit.
+- When nothing in the doc needs to change, output only <no_change/>.
+
+Output for "Action: create": the complete new file content, nothing else, inside one fenced block
+that opens with four backticks on its own line (\`\`\`\`markdown) and closes with four backticks on
+its own line. No explanation before or after the fence. Not a patch.`;
 
 export function renderDeletedBlock(deleted = []) {
   if (!deleted.length) return '';
@@ -88,6 +108,8 @@ export function correctionPart({ draft, issues }) {
   return `<draft>\n${draft}\n</draft>\n\n<checker_issues>\n${list}\n</checker_issues>\n\nRevise your draft to address every "must" issue and any "should" issue you agree with. Apply "should" style notes only to lines you already changed. Output the complete corrected file as before.`;
 }
 
+export const WHOLE_FILE_REQUEST = `\n\nFor this answer, do not output edit blocks. Output the complete new content of the file instead, in the fenced block described under 'Output for "Action: create"'.`;
+
 // Takes the first opening fence and the last closing fence of the same kind and at least the
 // same length, so fences inside the doc do not end the block early.
 export function parseWriterOutput(text) {
@@ -103,4 +125,60 @@ export function parseWriterOutput(text) {
   if (!last) return null;
   const content = src.slice(bodyStart, bodyStart + last.index);
   return content.replace(/\n?$/, '\n');
+}
+
+const TAG_RE = /^<(?:edit|find|replace)>|<\/(?:edit|find|replace)>[ \t]*$|^<no_change\/>[ \t]*$/gm;
+const EDIT_TAGS = '<edit><find></find><replace></replace></edit>';
+
+function parseWholeFile(out, tags) {
+  const open = out.search(/^`{4,}[^`\n]*$/m);
+  const close = [...out.matchAll(/^`{4,}[ \t]*$/gm)].at(-1)?.index;
+  if (open < 0 || tags[0]?.index < open || tags.at(-1)?.index > close) return null;
+  const content = parseWriterOutput(out.slice(open));
+  return content != null && content.trimStart().search(TAG_RE) !== 0 ? content : null;
+}
+
+function locate(find, source) {
+  const lines = find.split('\n').map((l) => RegExp.escape(l)).join('\\r?\\n');
+  const re = new RegExp(`${find.startsWith('\n') ? '(?<=^|\\n)' : ''}${lines}${find.endsWith('\n') ? '(?=\\r?\\n)' : ''}`, 'g');
+  const first = re.exec(source);
+  if (!first) return { reason: 'not found' };
+  re.lastIndex = first.index + 1;
+  return re.test(source) ? { reason: 'not unique' } : { start: first.index, end: first.index + first[0].length };
+}
+
+// The answer to an update, as { content }, or { content: null, reason } when it cannot be applied
+// to `source` with certainty: a tag that is also doc text makes the blocks ambiguous.
+export function parseUpdateOutput(text, source) {
+  const fail = (reason) => ({ content: null, reason });
+  const out = (text ?? '').replace(/\r\n/g, '\n');
+  const tags = [...out.matchAll(TAG_RE)];
+  const whole = parseWholeFile(out, tags);
+  if (whole != null) return { content: whole };
+  const names = tags.map((t) => t[0].trimEnd()).join('');
+  if (names === '<no_change/>') return { content: source };
+  if (!tags.length) return fail('no edit block');
+  if (names !== EDIT_TAGS.repeat(tags.length / 6)) return fail('malformed edit blocks');
+  if (source.search(TAG_RE) >= 0) return fail('the doc itself contains edit tags');
+  const body = (i) => out.slice(tags[i].index + tags[i][0].length, tags[i + 1].index).replace(/^\n/, '').replace(/\n$/, '');
+  const edits = [];
+  for (let i = 0; i < tags.length; i += 6) {
+    const find = body(i + 1);
+    const replace = body(i + 3);
+    const at = find.trim() ? locate(find, source) : { reason: 'empty find' };
+    if (at.reason) return fail(`${at.reason}: ${JSON.stringify(find.slice(0, 120))}`);
+    const wholeLines = at.start === 0 || source[at.start - 1] === '\n';
+    if (!replace && wholeLines) at.end += source.slice(at.end).match(/^\r?\n/)?.[0].length ?? 0;
+    const eol = (source.slice(at.start).match(/\r?\n/) ?? source.match(/\r?\n/))?.[0] ?? '\n';
+    edits.push({ ...at, replace: replace.replaceAll('\n', eol) });
+  }
+  edits.sort((a, b) => a.start - b.start);
+  if (edits.some((e, i) => i && e.start < edits[i - 1].end)) return fail('overlapping edits');
+  let content = '';
+  let pos = 0;
+  for (const e of edits) {
+    content += source.slice(pos, e.start) + e.replace;
+    pos = e.end;
+  }
+  return { content: content + source.slice(pos) };
 }

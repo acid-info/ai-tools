@@ -41,7 +41,9 @@ describe('prompt text', () => {
     assert.match(WRITER_SYSTEM, /no sample secret values\. Point the reader to\s+`\.env\.example` or their own tooling/);
     assert.match(WRITER_SYSTEM, /Keep every true fact, command, path and link target, except a command that generates a secret\s+on a line you rewrite: drop it/);
     assert.match(WRITER_SYSTEM, /Link fix-ups and index updates[^\n]*:\n- Change only the sentence that holds the link/);
-    assert.match(WRITER_SYSTEM, /opens with four\nbackticks on its own line \(````markdown\)/, 'output contract unchanged');
+    assert.match(WRITER_SYSTEM, /Output for "Action: update": only the passages you change[^]*<edit>\n<find>\n[^]*\n<\/find>\n<replace>\n[^]*\n<\/replace>\n<\/edit>\n/);
+    assert.match(WRITER_SYSTEM, /When nothing in the doc needs to change, output only <no_change\/>/);
+    assert.match(WRITER_SYSTEM, /Output for "Action: create": the complete new file[^]*opens with four backticks on its own line \(````markdown\)/);
   });
 
   test('a correction applies style notes only to lines already changed', () => {

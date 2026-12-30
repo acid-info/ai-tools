@@ -54,7 +54,9 @@ at startup, so child processes never inherit them.
    `writer_concurrency` at a time. A second wave links new docs from an index. A correction goes to
    the model that wrote the draft. The Anthropic cache is per model, so the shared prefix gets a
    cache breakpoint only for a model with more than one call planned across the two waves; that
-   model's first call runs before its others to warm it.
+   model's first call runs before its others to warm it. An update, link fix-up or index update
+   comes back as edit blocks and a create as the whole file (see [Writer output](#writer-output)).
+   A doc the writer leaves unchanged skips the checker and is listed as a gate 1 "no change" drop.
 8. `check-docs`: the checker model reviews every rewrite, create and delete, with the guideline
    files in `<guidelines>`. Before its verdict is acted on, `mechanicalIssues` adds the dashes and
    attribution it finds on added lines as `must` issues. The stage can demand at most one
@@ -171,6 +173,24 @@ run did not change) into the PR body line. Gate 4 fixes never fail the status.
 bullets that start with a bold label, unspaced `--` outside code, and a spaced hyphen used as a
 dash, each with its line numbers.
 
+### Writer output
+
+`parseUpdateOutput` in `src/writer.mjs` applies the edit blocks of an update to the text the
+writer was given. Each `<find>` must occur there exactly once, edits must not overlap, and either
+all of them apply or none do. An empty `<replace>` for whole lines removes their line break too,
+and the doc keeps its own line endings. `<no_change/>` returns the text as it was, and a whole
+file in a four-backtick fence is accepted.
+
+The tags are matched only where the prompt puts them: an opening tag at the start of a line, a
+closing tag at the end of one. When they do not form complete blocks, or the doc has such a tag in
+one of those places itself, nothing is applied, because the parser cannot tell doc text from the
+format.
+
+When the edits do not apply, or the output was cut off by `writer_max_tokens`, the run logs the
+reason and makes one more call that asks for the whole file. Its usage label ends in
+`(whole-file retry)`, so the extra cost shows in the log and the PR body. This is also why
+`max_doc_tokens` still limits updates. A create that was cut off is held back without a retry.
+
 ### Failures and retries
 
 Every GitHub and model call has a timeout and is retried once, with backoff, on a 5xx, 429 or
@@ -189,17 +209,19 @@ again. Three exceptions:
 
 Each model stage owns its prompt next to the input builder and output parser that go with it:
 `TRIAGE_SYSTEM` and `triageUser` in `src/triage.mjs`, `SCREEN_SYSTEM` and `screenUser` in
-`src/screen.mjs`, `WRITER_SYSTEM`, `writerPrefix`, `writerDocPart` and `correctionPart` in
-`src/writer.mjs`, `CHECKER_SYSTEM` and `checkerUser` in `src/checker.mjs`. Two constants are
-shared: `DOC_STYLE` in `src/prompting.mjs` holds the writing rules for any doc text, and
-`UNTRUSTED` marks repository text as data. Prompts stay in the tool rather than in `core/`,
-because no other tool shares them.
+`src/screen.mjs`, `WRITER_SYSTEM`, `writerPrefix`, `writerDocPart`, `correctionPart` and
+`WHOLE_FILE_REQUEST` in `src/writer.mjs`, `CHECKER_SYSTEM` and `checkerUser` in `src/checker.mjs`.
+Two constants are shared: `DOC_STYLE` in `src/prompting.mjs` holds the writing rules for any doc
+text, and `UNTRUSTED` marks repository text as data. Prompts stay in the tool rather than in
+`core/`, because no other tool shares them.
 
 `DOC_STYLE` gives way to the consumer. The docs in `<guidelines>` (the consumer's `AGENTS.md` plus
 any nested one above a changed file) and the voice of the doc and its neighbours win over the
 defaults. Two rules hold whatever the guidelines say: no en or em dashes in prose, with no `--` or
 spaced hyphen standing in for one, and no attribution. `WRITER_SYSTEM` includes `DOC_STYLE`
-verbatim and adds one set of rules per case: update, create, link fix-up. `CHECKER_SYSTEM` gets
+verbatim and adds one set of rules per case: update, create, link fix-up. It also describes both
+output formats, one per action, because the prefix cache includes the system prompt: it has to stay
+byte-identical across the calls of a run to one model. `CHECKER_SYSTEM` gets
 `<guidelines>` too, so it can tell the repo's voice from a style problem, and its style modes are
 always `should`.
 
@@ -220,8 +242,10 @@ also pins the `DOC_STYLE` precedence paragraph and both hard rules, that `WRITER
 names" as a violation, that `correctionPart` applies style notes only to lines already changed,
 that `checkerUser` renders `<guidelines>` first, the secret rule and its carve-out in
 `WRITER_SYSTEM` with the matching `must` paragraph in `CHECKER_SYSTEM`, that `TRIAGE_SYSTEM` names
-the later read while `SCREEN_SYSTEM` judges the text and not the reason, and the four-backtick
-output contract that `parseWriterOutput` depends on.
+the later read while `SCREEN_SYSTEM` judges the text and not the reason, and the output contract:
+the edit blocks and `<no_change/>` that `parseUpdateOutput` depends on, and the four-backtick fence
+that `parseWriterOutput` depends on. `write-docs.test.mjs` checks that every writer call gets the
+same system prompt.
 
 Other suites pin phrases the parsers and the plan rely on: the JSON action shape in
 `triage.test.mjs`, the delete rules in `checker.test.mjs`, the writer's link rules in
