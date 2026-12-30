@@ -1,13 +1,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { makeUsageLog } from '#core/usage.mjs';
 
 import { DEFAULTS, pickModels } from '../src/config.mjs';
-import { BOT_EMAIL, BOT_NAME } from '../src/git.mjs';
+import { BOT_EMAIL, BOT_NAME, parseNameStatus } from '../src/git.mjs';
 import { createRuntime } from '../src/runtime.mjs';
 import { parseScreen, screenUser } from '../src/screen.mjs';
 import { carryForward } from '../src/stages/carry-forward.mjs';
@@ -46,7 +46,7 @@ function setup({ docs, affected, screen = keepAll, ...over }) {
     },
     carried: new Map(),
     cfg: DEFAULTS,
-    classified: { code: [{ path: 'src/a.js' }] },
+    classified: { code: [{ path: 'src/a.js' }], docs: [] },
     decisions: [],
     earlierPaths: new Set(),
     from: 'abc',
@@ -110,8 +110,39 @@ describe('which docs are screened', () => {
     const s = setup({ docs: { 'a.md': '# A' }, affected: [update('a.md')] });
     await s.run();
     assert.deepEqual(s.screened, ['a.md']);
-    assert.deepEqual(s.diffs, [['diff', 'abc..HEAD', '--', 'a.md']]);
+    assert.deepEqual(s.diffs, [['diff', '-M', 'abc..HEAD', '--', 'a.md']]);
     assert.deepEqual(s.calls.at(-1), { label: 'screen', spec: { provider: 'openai', model: DEFAULTS.screen_model, effort: DEFAULTS.screen_effort } });
+  });
+
+  test('a renamed doc shows only its edits, and a pure rename counts as not touched', async (t) => {
+    const text = Array.from({ length: 20 }, (_, i) => `line ${i}\n`).join('');
+    const root = tmpRepo({ 'old-pure.md': `# Pure\n${text}`, 'old-edited.md': `# Edited\n${text}` });
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const git = (args) => execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], { cwd: root, encoding: 'utf8' }).trim();
+    const commit = () => {
+      git(['add', '-A']);
+      git(['commit', '-q', '-m', 'change']);
+      return git(['rev-parse', 'HEAD']);
+    };
+    git(['init', '-q']);
+    const from = commit();
+    renameSync(join(root, 'old-pure.md'), join(root, 'pure.md'));
+    renameSync(join(root, 'old-edited.md'), join(root, 'edited.md'));
+    const docs = { 'pure.md': `# Pure\n${text}`, 'edited.md': `# Edited\n${text}added\n` };
+    writeFileSync(join(root, 'edited.md'), docs['edited.md']);
+    commit();
+    const changes = parseNameStatus(git(['diff', '--name-status', '-z', '-M', `${from}..HEAD`]));
+    let input = '';
+    const screen = (paths, sent) => {
+      input = sent;
+      return keepAll(paths);
+    };
+    const s = setup({ docs, affected: [update('pure.md'), update('edited.md')], screen, git, from, classified: { code: [{ path: 'src/a.js' }], docs: changes } });
+    await s.run();
+    const [pure, edited] = [...input.matchAll(/<already_changed>\n([^]*?)\n<\/already_changed>/g)].map((m) => m[1]);
+    assert.equal(pure, '(not touched by this change)');
+    assert.match(edited, /^rename from old-edited\.md$/m);
+    assert.deepEqual(edited.split('\n').filter((l) => /^[+-](?![+-])/.test(l)), ['+added']);
   });
 
   test('creates, deletes, link fix-ups and index updates are not', async () => {

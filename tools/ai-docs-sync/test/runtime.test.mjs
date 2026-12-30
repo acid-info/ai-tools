@@ -43,6 +43,7 @@ const ranges = [
   ['diff', '--name-status', '-z', '-M', `${first}..HEAD`],
   ['diff', '-M', `${first}..HEAD`],
   ['diff', `${first}..HEAD`, '--', 'keep.js'],
+  ['diff', '-M', `${first}..HEAD`, '--', 'old.js', 'new.js'],
 ];
 
 test('a partial clone gives the same diffs as a full one once the range is fetched', () => {

@@ -90,7 +90,8 @@ turns any git failure into `false`, so only use it for commands that read commit
 Triage sees no doc bodies and `read-changes` leaves doc files out of the diff, so triage cannot
 know that the author already updated a doc. The screen gets the guidelines, the narrative and the
 packed diff, then for each doc triage's reason, the doc's own diff over the range in
-`<already_changed>` and its text in `<current>`. Docs are batched with `checkInBatches` and
+`<already_changed>` and its text in `<current>`. A renamed doc is compared with its old path, so
+only its edited lines show, and a rename without edits counts as not touched. Docs are batched with `checkInBatches` and
 `checker_batch_tokens`, like the checker's.
 
 It reads only updates whose reason is still the one triage wrote. `applyInboundLinks` and
