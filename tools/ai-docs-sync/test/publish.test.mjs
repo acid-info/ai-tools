@@ -193,6 +193,12 @@ describe('PR body', () => {
     assert.match(unchecked, /  - Checker: \*\*unchecked\*\* \(no verdict for this file\)\n  - Dash and attribution check asked for changes, addressed/);
   });
 
+  test('a "must" issue the correction pass left alone stays visible with its note', () => {
+    const check = { action: 'correct', issues: [{ severity: 'must', note: 'Claims a retry that the diff removed' }] };
+    const body = renderPrBody({ target: 'develop', from: 'a'.repeat(40), to: 'b'.repeat(40), commitCount: 1, kept: [{ path: 'a.md', action: 'update', reason: 'r', check, corrected: false, declined: true, flags: [] }] });
+    assert.match(body, /  - Checker requested changes; the correction pass changed nothing, first draft kept:\n    - \[must\] Claims a retry that the diff removed/);
+  });
+
   test('the fixed text carries no dash separators or en and em dashes', () => {
     const doc = (path, action, reason) => ({ path, action, reason, check: { action: 'proceed', issues: [] }, flags: [] });
     const body = renderPrBody({

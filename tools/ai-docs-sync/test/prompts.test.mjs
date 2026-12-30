@@ -51,6 +51,12 @@ describe('prompt text', () => {
     assert.match(text, /Apply "should" style notes only to lines you already changed\./);
   });
 
+  test('a correction asks for edits to the draft, or for the whole file of a create', () => {
+    const part = (action) => correctionPart({ action, draft: '# d\n', issues: [] });
+    assert.match(part('update'), /Output edit blocks as before, except that each <find> is copied from <draft> and applied to it\.$/);
+    assert.match(part('create'), /Output the complete corrected file as before\.$/);
+  });
+
   test('triage asks a create to name its one job and reader, in plain words', () => {
     assert.match(TRIAGE_SYSTEM, /Its reason names the new doc's one job/);
     assert.match(TRIAGE_SYSTEM, /Reasons are posted in the pull request/);

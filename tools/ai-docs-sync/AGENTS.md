@@ -175,8 +175,8 @@ dash, each with its line numbers.
 
 ### Writer output
 
-`parseUpdateOutput` in `src/writer.mjs` applies the edit blocks of an update to the text the
-writer was given. Each `<find>` must occur there exactly once, edits must not overlap, and either
+`parseUpdateOutput` in `src/writer.mjs` applies the edit blocks of an update to the current text,
+and those of its correction to the draft. Each `<find>` must occur there exactly once, edits must not overlap, and either
 all of them apply or none do. An empty `<replace>` for whole lines removes their line break too,
 and the doc keeps its own line endings. `<no_change/>` returns the text as it was, and a whole
 file in a four-backtick fence is accepted.
@@ -190,6 +190,9 @@ When the edits do not apply, or the output was cut off by `writer_max_tokens`, t
 reason and makes one more call that asks for the whole file. Its usage label ends in
 `(whole-file retry)`, so the extra cost shows in the log and the PR body. This is also why
 `max_doc_tokens` still limits updates. A create that was cut off is held back without a retry.
+
+A correction that changes nothing leaves the draft standing. It is marked `declined`, not
+`corrected`, and the log and the PR body say so next to the checker's issues.
 
 ### Failures and retries
 
@@ -304,7 +307,7 @@ tree before use.
 The body opens with the range line, then lists deleted docs, reviewer changes, new docs and
 edited docs in that order. Each file line gives the path and, after a colon, the reason (the
 screen's evidence when there is any, else triage's), followed by the checker's verdict and issues
-and whether a correction pass addressed them.
+and whether a correction pass addressed them, changed nothing or failed.
 `checkerLines` lists issues from the dash and attribution check (`source: 'style'`) apart from the
 checker's, so a reviewer can tell a regex finding from a model's judgement, and new and edited
 docs add the `describeDashFixes` line when gate 4 replaced or left a dash. Then come carried and

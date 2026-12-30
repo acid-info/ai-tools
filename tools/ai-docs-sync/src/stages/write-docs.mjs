@@ -5,7 +5,7 @@ import { gateNonEmpty } from '../gates.mjs';
 import { renderManifest } from '../manifest.mjs';
 import { finaliseIndexTasks } from '../plan.mjs';
 import { renderReviewerBlock } from '../triage.mjs';
-import { WHOLE_FILE_REQUEST, WRITER_SYSTEM, parseUpdateOutput, parseWriterOutput, writerDocPart, writerPrefix } from '../writer.mjs';
+import { WHOLE_FILE_REQUEST, WRITER_SYSTEM, correctionPart, parseUpdateOutput, parseWriterOutput, writerDocPart, writerPrefix } from '../writer.mjs';
 
 export async function writeDocs(ctx) {
   const { callModel, cfg, decisions, deletedPaths, deletes, earlierByPath, guidelines, heldBack, indexTasks, log, manifest, models, narrative, packed, patches, readCurrent, reviewerRemoved, staleText, tasks, warn } = ctx;
@@ -46,8 +46,9 @@ export async function writeDocs(ctx) {
   const cached = new Set(planned.filter((model, i) => planned.indexOf(model) !== i));
   // { content } with content null when unparseable, or { error } once the call's retries are spent.
   // An update whose edits do not apply gets one more call, for the whole file.
-  const writeDoc = async (a, extra = '') => {
+  const writeDoc = async (a, correction) => {
     const spec = specFor(a);
+    const source = correction?.draft ?? readCurrent(a.path) ?? '';
     const ask = async (label, text) => {
       const r = await callModel(spec, label, {
         system: WRITER_SYSTEM,
@@ -56,10 +57,10 @@ export async function writeDocs(ctx) {
         stream: spec.provider === 'anthropic',
       });
       if (r.truncated) return { content: null, reason: 'output cut off by the token budget' };
-      return a.action === 'create' ? { content: parseWriterOutput(r.text) } : parseUpdateOutput(r.text, readCurrent(a.path) ?? '');
+      return a.action === 'create' ? { content: parseWriterOutput(r.text) } : parseUpdateOutput(r.text, source);
     };
     try {
-      const text = docPart(a) + extra;
+      const text = docPart(a) + (correction ? `\n\n${correctionPart({ action: a.action, ...correction })}` : '');
       const first = await ask(`writer ${a.path}`, text);
       if (first.content != null || a.action === 'create') return first;
       warn(`writer ${a.path}: edits not applied (${first.reason}); asking for the whole file`);
@@ -93,7 +94,7 @@ export async function writeDocs(ctx) {
         else drafts.push(draft);
       }
     });
-  // Wave 1, every triage task and link fix-up. The first call of each model warms its cached
+  // Wave 1, every task but the index updates. The first call of each model warms its cached
   // prefix; the rest run three at a time against it.
   const written = await writeWave(writable);
   // Nothing written and an outage among the causes: fail so the cursor stays put and a later run

@@ -103,9 +103,10 @@ export function writerDocPart({ path: p, action, reason, sourcePatches, current,
   return parts.join('\n\n');
 }
 
-export function correctionPart({ draft, issues }) {
+export function correctionPart({ action, draft, issues }) {
   const list = issues.map((i) => `- [${i.severity}] ${i.note}`).join('\n');
-  return `<draft>\n${draft}\n</draft>\n\n<checker_issues>\n${list}\n</checker_issues>\n\nRevise your draft to address every "must" issue and any "should" issue you agree with. Apply "should" style notes only to lines you already changed. Output the complete corrected file as before.`;
+  const output = action === 'create' ? 'Output the complete corrected file as before.' : 'Output edit blocks as before, except that each <find> is copied from <draft> and applied to it.';
+  return `<draft>\n${draft}\n</draft>\n\n<checker_issues>\n${list}\n</checker_issues>\n\nRevise your draft to address every "must" issue and any "should" issue you agree with. Apply "should" style notes only to lines you already changed. ${output}`;
 }
 
 export const WHOLE_FILE_REQUEST = `\n\nFor this answer, do not output edit blocks. Output the complete new content of the file instead, in the fenced block described under 'Output for "Action: create"'.`;

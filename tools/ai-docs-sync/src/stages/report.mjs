@@ -16,6 +16,7 @@ export async function report(ctx) {
     const notes = [];
     if (k.check?.unchecked) notes.push('unchecked');
     else if (k.corrected) notes.push(`corrected after: ${k.check.issues.map(issueText).join('; ')}`);
+    else if (k.declined) notes.push(`correction pass changed nothing, first draft kept despite: ${k.check.issues.map(issueText).join('; ')}`);
     else if (k.check?.issues?.length) notes.push(`checker notes: ${k.check.issues.map(issueText).join('; ')}`);
     if (k.dashFixes?.length || k.dashesLeft?.length) notes.push(describeDashFixes(k.dashFixes, k.dashesLeft));
     if (k.action === 'create') notes.push(k.linkedFrom.length ? `linked from ${k.linkedFrom.join(', ')}` : 'not linked from any doc');

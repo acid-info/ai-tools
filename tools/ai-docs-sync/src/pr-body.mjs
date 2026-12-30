@@ -14,23 +14,14 @@ function checkerLines(k, notes = true) {
   const model = all.filter((i) => i.source !== 'style');
   const mechanical = all.filter((i) => i.source === 'style');
   const correct = k.check?.action === 'correct';
-  const colon = notes ? ':' : '';
+  const outcome = (k.corrected ? ', addressed in the correction pass' : `; the correction pass ${k.declined ? 'changed nothing' : 'failed'}, first draft kept`) + (notes ? ':' : '');
   const out = [];
   if (k.check?.unchecked) out.push('  - Checker: **unchecked** (no verdict for this file)');
   else if (correct && model.some((i) => i.severity === 'must'))
-    out.push(
-      k.corrected ? '  - Checker requested changes, addressed in the correction pass' + colon : '  - Checker requested changes; the correction pass failed, first draft kept' + colon,
-      ...render(model)
-    );
+    out.push('  - Checker requested changes' + outcome, ...render(model));
   else if (model.length && notes) out.push('  - Checker: ok, with notes (not blocking):', ...render(model));
   else out.push('  - Checker: ok');
-  if (mechanical.length)
-    out.push(
-      correct && k.corrected
-        ? '  - Dash and attribution check asked for changes, addressed in the correction pass' + colon
-        : '  - Dash and attribution check asked for changes; the correction pass failed, first draft kept' + colon,
-      ...render(mechanical)
-    );
+  if (mechanical.length) out.push('  - Dash and attribution check asked for changes' + outcome, ...render(mechanical));
   return out;
 }
 

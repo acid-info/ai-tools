@@ -194,4 +194,26 @@ describe('update output', () => {
     assert.deepEqual(out.kept.find((k) => k.path === 'new.md').flags.map((f) => f.kind), ['unlinked_new_doc']);
     assert.deepEqual(out.keptDeletes.map((d) => [d.path, d.flags]), [['gone.md', [{ kind: 'broken_inbound_links', detail: ['fix.md'] }]]]);
   });
+
+  test('a correction applies to the draft, and so does its whole-file retry', async () => {
+    const { ctx, calls } = setup({ tasks: one, answer: fails([edit('# Old', '# Draft'), edit('# Draft', '# Fixed')]) });
+    const { candidates } = await checkDocs({ ...ctx, ...(await writeDocs(ctx)) });
+    assert.deepEqual(candidates.map((c) => [c.content, c.corrected, c.declined]), [['# Fixed\n', true, false]]);
+    assert.equal(calls.length, 2);
+
+    const retried = setup({ tasks: one, answer: fails([edit('# Old', '# Draft'), edit('# Old', 'x'), fenced('# Whole\n')]) });
+    const out = await checkDocs({ ...retried.ctx, ...(await writeDocs(retried.ctx)) });
+    assert.deepEqual(out.candidates.map((c) => [c.content, c.corrected]), [['# Whole\n', true]]);
+    assert.match(retried.calls[2].text, /<checker_issues>[^]*do not output edit blocks/);
+  });
+
+  test('a correction that changes nothing or fails keeps the draft and is not reported as corrected', async () => {
+    const run = async (...answers) => {
+      const { ctx } = setup({ tasks: one, answer: fails([edit('# Old', '# Draft'), ...answers]) });
+      const { candidates } = await checkDocs({ ...ctx, ...(await writeDocs(ctx)) });
+      return candidates.map((c) => [c.content, c.corrected, c.declined]);
+    };
+    assert.deepEqual(await run('<no_change/>'), [['# Draft\n', false, true]]);
+    assert.deepEqual(await run('sorry', 'sorry'), [['# Draft\n', false, false]]);
+  });
 });
