@@ -17,7 +17,7 @@ export const DEFAULTS = {
   max_diff_tokens: 60_000,
   max_doc_tokens: 16_000,
   writer_max_tokens: 32_000,
-  response_max_tokens: 16_000,
+  response_max_tokens: 32_000,
   writer_concurrency: 3,
   max_commits: 250,
   max_pr_lookups: 50,
