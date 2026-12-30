@@ -47,8 +47,11 @@ at startup, so child processes never inherit them.
    reviewer decisions into this run (see [Rolling branch](#rolling-branch)).
 4. `read-docs`: the manifest of editable docs and the guideline files.
 5. `triage-docs`: the triage model picks docs to update, create or delete.
-6. `write-docs`: the writer model rewrites or creates each doc, up to `writer_concurrency` at a
-   time. A second wave links new docs from an index.
+6. `write-docs`: `writer_model` rewrites each doc and `create_model` writes each new one, up to
+   `writer_concurrency` at a time. A second wave links new docs from an index. A correction goes to
+   the model that wrote the draft. The Anthropic cache is per model, so the shared prefix gets a
+   cache breakpoint only for a model with more than one call planned across the two waves; that
+   model's first call runs before its others to warm it.
 7. `check-docs`: the checker model reviews every rewrite, create and delete, with the guideline
    files in `<guidelines>`. Before its verdict is acted on, `mechanicalIssues` adds the dashes and
    attribution it finds on added lines as `must` issues. The stage can demand at most one

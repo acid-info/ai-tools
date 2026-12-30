@@ -63,7 +63,7 @@ export function renderDeletedBlock(deleted = []) {
   return `<deleted_this_run>\n${deleted.map((d) => `- ${d.path}: ${d.reason}`).join('\n')}\n</deleted_this_run>`;
 }
 
-// Byte-identical across every writer call of a run; the cache breakpoint sits after it.
+// Byte-identical across every writer call of a run; the cache breakpoint, when set, sits after it.
 export function writerPrefix({ guidelines, narrative, diff, manifest, stale = '', reviewer = '', deleted = [] }) {
   return [triageUser({ guidelines, narrative, diff, manifest, stale, reviewer }), renderDeletedBlock(deleted)].filter(Boolean).join('\n\n');
 }

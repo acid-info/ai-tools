@@ -70,8 +70,8 @@ Then add a [configuration](#configuration) file on the target branch.
 
 | Secret | Required |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Yes. The writer calls Claude Opus 5.5. |
-| `OPENAI_API_KEY` | Yes. Triage calls GPT-6 Luna; the checker calls GPT-6 Sol. |
+| `ANTHROPIC_API_KEY` | Yes. The writer calls Claude Sonnet 5.6, and Claude Opus 5.6 for new docs. |
+| `OPENAI_API_KEY` | Yes. Triage and the checker call GPT-6 Luna. |
 | `DOCS_SYNC_TOKEN` | No. Escape hatch, see below. |
 
 `GITHUB_TOKEN` is enough with **one repo setting**: an admin enables "Allow GitHub Actions to
