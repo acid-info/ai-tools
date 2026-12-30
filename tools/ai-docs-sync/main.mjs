@@ -19,6 +19,7 @@ import { publish } from './src/stages/publish.mjs';
 import { readChanges } from './src/stages/read-changes.mjs';
 import { readDocs } from './src/stages/read-docs.mjs';
 import { report } from './src/stages/report.mjs';
+import { screenDocs } from './src/stages/screen-docs.mjs';
 import { triageDocs } from './src/stages/triage-docs.mjs';
 import { writeDocs } from './src/stages/write-docs.mjs';
 
@@ -50,7 +51,7 @@ const debug = (label, text) => {
 
 // In order. Each stage reads what it needs from the context and returns what later stages use;
 // `{ done: true }` ends the run.
-const STAGES = [pickRange, readChanges, carryForward, readDocs, triageDocs, writeDocs, checkDocs, gateDocs, report, publish];
+const STAGES = [pickRange, readChanges, carryForward, readDocs, triageDocs, screenDocs, writeDocs, checkDocs, gateDocs, report, publish];
 
 async function main() {
   const missing = [

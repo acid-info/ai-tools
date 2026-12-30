@@ -42,6 +42,7 @@ function checkout(name, ...options) {
 const ranges = [
   ['diff', '--name-status', '-z', '-M', `${first}..HEAD`],
   ['diff', '-M', `${first}..HEAD`],
+  ['diff', `${first}..HEAD`, '--', 'keep.js'],
 ];
 
 test('a partial clone gives the same diffs as a full one once the range is fetched', () => {

@@ -6,7 +6,7 @@ import { applyInboundLinks, planCreates, planDeletes } from '../plan.mjs';
 import { TRIAGE_SYSTEM, parseTriage, renderReviewerBlock, triageUser } from '../triage.mjs';
 
 export async function triageDocs(ctx) {
-  const { TRIAGE_ONLY, allMarkdown, callModel, cfg, classified, decisions, earlierPaths, guidelineFiles, guidelines, isEditableDoc, isEditableDocPath, log, manifest, manifestText, models, moveCursor, mustRefresh, narrative, packed, readCurrent, reviewerRemoved, staleText, tombstones, undeleted, usage, warn } = ctx;
+  const { TRIAGE_ONLY, allMarkdown, callModel, cfg, classified, decisions, earlierPaths, guidelineFiles, guidelines, isEditableDoc, isEditableDocPath, log, manifest, manifestText, models, narrative, packed, readCurrent, reviewerRemoved, staleText, tombstones, undeleted, usage, warn } = ctx;
   // 5.7 triage
   const triageText = triageUser({ guidelines: guidelines.text, narrative, diff: packed.diff, manifest: manifestText, stale: staleText, reviewer: renderReviewerBlock(decisions) });
   const triageRaw = await callModel(models.triage, 'triage', { system: TRIAGE_SYSTEM, blocks: [{ text: triageText }], maxTokens: cfg.response_max_tokens });
@@ -48,10 +48,5 @@ export async function triageDocs(ctx) {
     log(`TRIAGE_ONLY set; stopping. ${costLine(usage)}`);
     return { done: true };
   }
-  if (!tasks.length && !deletes.length && !mustRefresh) {
-    log(costLine(usage));
-    moveCursor('No docs affected; nothing to write');
-    return { done: true };
-  }
-  return { delPlan, linkPlan, deletes, deletedPaths, tasks, indexTasks, heldBack };
+  return { nominated: ruled.affected, delPlan, linkPlan, deletes, deletedPaths, tasks, indexTasks, heldBack };
 }

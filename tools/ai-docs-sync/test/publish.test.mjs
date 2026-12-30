@@ -137,6 +137,7 @@ describe('PR body', () => {
     heldBack: [{ path: 'docs/huge.md', reason: 'too large for a full rewrite in v1' }],
     suggestedDeletes: [{ path: 'docs/gone.md', reason: 'App removed', why: 'no cited source file is in the diff' }],
     omittedDiff: ['big/file.ts'],
+    leftAsIs: [{ path: 'docs/fine.md', evidence: 'Already says 8080,\nthanks @carol, closes #7 <!--' }, { path: 'docs/ok.md', evidence: '' }],
     outline: [{ pr: { number: 153, title: 'refactor: move funnel, closes #99' }, commits: [{ short: 'abc1234', subject: 'refactor @bob' }] }],
     usage: { entries: [{ label: 'triage', model: 'claude-sonnet-5', input: 10, cacheRead: 0, output: 5, cost: 0.001 }], total: 0.001, unpriced: [] },
     runs: [{ at: 't', from: 'a', to: 'b', files: ['docs/api.md', 'AGENTS.md', 'docs/crm (old).md', 'apps/crm/CLAUDE.md'] }],
@@ -147,7 +148,7 @@ describe('PR body', () => {
     assert.ok(body.startsWith('> [!WARNING]\n> **Guideline file deleted: `apps/crm/CLAUDE.md`.**'), 'delete banner at the very top');
     assert.match(body, /> \*\*Guideline file edited: `AGENTS\.md`\.\*\*/);
     assert.match(body, /````diff\n[\s\S]*\+new ``` closes #​3\n````/, 'fence outlasts the backticks in the diff, keyword defused');
-    const headings = ['Deleted this run', 'Edited this run', 'Carried forward', 'Earlier changes discarded because `develop` changed the file', 'Held back', 'New links, raw HTML and vendor names to check', 'Style to check (not blocking)', 'Suggested deletions (not acted on)', 'Diff not shown', 'Commits and PRs in this range', 'API usage'];
+    const headings = ['Deleted this run', 'Edited this run', 'Carried forward', 'Earlier changes discarded because `develop` changed the file', 'Held back', 'New links, raw HTML and vendor names to check', 'Style to check (not blocking)', 'Suggested deletions (not acted on)', 'Diff not shown', 'Read and left as they are', 'Commits and PRs in this range', 'API usage'];
     for (const h of headings) assert.ok(body.includes(`\n#### ${h}`), h);
     const at = headings.map((h) => body.indexOf(`\n#### ${h}`));
     assert.deepEqual([...at].sort((x, y) => x - y), at, 'sections in order: deletes before edits');
@@ -169,6 +170,7 @@ describe('PR body', () => {
     assert.match(body, /gate 2\): broken relative link\(s\): \.\/@​nope\.md/);
     assert.match(body, /new URLs: `https:\/\/evil\.example\/@​x`/);
     assert.match(body, /- `docs\/gone\.md`: App removed \(no cited source file is in the diff\)/);
+    assert.match(body, /- `docs\/fine\.md`: Already says 8080, thanks @​carol, closes #​7 &lt;!--\n- `docs\/ok\.md`\n/);
     assert.match(body, /- #153 refactor: move funnel, closes #​99\n  - `abc1234` refactor @​bob/);
     assert.match(body, /Total ~\$0\.0010/);
     assert.ok(!/<!--(?! ai-docs-sync )/.test(body), 'the only HTML comment is the marker');
@@ -216,6 +218,15 @@ describe('PR body', () => {
     assert.match(body, /#### API usage/, 'sections after the narrative are kept');
     assert.match(body, /\[must\] Claims hCaptcha/, 'no detail shed while the narrative alone is over');
     assert.deepEqual(parseMarker(body), base().runs);
+  });
+
+  test('docs left as they are go with the checker notes, before flags and reasons', () => {
+    const input = { ...base(), outline: [], leftAsIs: Array.from({ length: 5 }, (_, i) => ({ path: `docs/${i}.md`, evidence: 'fine '.repeat(20) })) };
+    const full = renderPrBody(input);
+    const body = renderPrBody({ ...input, maxChars: full.length - 1 });
+    assert.ok(full.includes('#### Read and left as they are'));
+    assert.ok(!body.includes('Read and left as they are'));
+    assert.match(body, /#### Style to check[^]*App removed/);
   });
 
   test('a guideline banner diff is capped and points at the commit', () => {

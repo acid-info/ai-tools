@@ -100,8 +100,8 @@ export function batchByTokens(docs, budget, size) {
 }
 
 // A failed batch (null or a throw from `check`) leaves only its own files unchecked.
-export async function checkInBatches(docs, { budget = DEFAULTS.checker_batch_tokens, concurrency = DEFAULTS.writer_concurrency, check }) {
-  const batches = batchByTokens(docs, budget, (d) => approxTokens(checkerDocBlock(d)));
+export async function checkInBatches(docs, { budget = DEFAULTS.checker_batch_tokens, concurrency = DEFAULTS.writer_concurrency, check, block = checkerDocBlock }) {
+  const batches = batchByTokens(docs, budget, (d) => approxTokens(block(d)));
   const results = await mapConcurrent(batches, concurrency, async (batch, i) => {
     try {
       return { batch, verdicts: await check(batch, i, batches.length) };
