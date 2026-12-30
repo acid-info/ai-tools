@@ -166,6 +166,7 @@ export function parseUpdateOutput(text, source) {
     const replace = body(i + 3);
     const at = find.trim() ? locate(find, source) : { reason: 'empty find' };
     if (at.reason) return fail(`${at.reason}: ${JSON.stringify(find.slice(0, 120))}`);
+    if (/(?:^|\n)[ \t]+$/.test(source.slice(0, at.start)) && (!replace || replace.includes('\n'))) return fail(`indentation left out: ${JSON.stringify(find.slice(0, 120))}`);
     const wholeLines = at.start === 0 || source[at.start - 1] === '\n';
     if (!replace && wholeLines) at.end += source.slice(at.end).match(/^\r?\n/)?.[0].length ?? 0;
     const eol = (source.slice(at.start).match(/\r?\n/) ?? source.match(/\r?\n/))?.[0] ?? '\n';

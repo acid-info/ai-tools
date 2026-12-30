@@ -176,10 +176,11 @@ dash, each with its line numbers.
 ### Writer output
 
 `parseUpdateOutput` in `src/writer.mjs` applies the edit blocks of an update to the current text,
-and those of its correction to the draft. Each `<find>` must occur there exactly once, edits must not overlap, and either
-all of them apply or none do. An empty `<replace>` for whole lines removes their line break too,
-and the doc keeps its own line endings. `<no_change/>` returns the text as it was, and a whole
-file in a four-backtick fence is accepted.
+and those of its correction to the draft. Each `<find>` must occur there exactly once, edits must
+not overlap, an edit that adds or removes lines must copy the indentation of its first line, and
+either all of them apply or none do. An empty `<replace>` for whole lines removes their line break
+too, and the doc keeps its own line endings. `<no_change/>` returns the text as it was, and a
+whole file in a four-backtick fence is accepted.
 
 The tags are matched only where the prompt puts them: an opening tag at the start of a line, a
 closing tag at the end of one. When they do not form complete blocks, or the doc has such a tag in

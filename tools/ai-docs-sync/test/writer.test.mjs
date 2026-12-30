@@ -56,6 +56,13 @@ describe('update output parser', () => {
     refused(edit('\n- b', 'x'), /^not found/);
     assert.equal(apply(edit('Port 3000.\n', 'x\n')), source.replace('Port 3000.', 'x'));
   });
+  test('refuses a find without its indentation when the edit adds or removes lines', () => {
+    const nested = '- a\n  - b\n';
+    refused(edit('- b', '- b\n- c'), /^indentation left out: "- b"/, nested);
+    refused(edit('- b', ''), /^indentation left out/, nested);
+    assert.equal(apply(edit('  - b', '  - b\n  - c'), nested), '- a\n  - b\n  - c\n');
+    assert.equal(apply(edit('- b', '- B'), nested), '- a\n  - B\n');
+  });
   test('keeps the line endings of the doc', () => {
     const crlf = source.replaceAll('\n', '\r\n');
     assert.equal(apply(edit('- a\n- b', '- a\n- x\n- b'), crlf), crlf.replace('- a\r\n', '- a\r\n- x\r\n'));
