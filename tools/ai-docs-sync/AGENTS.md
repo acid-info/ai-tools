@@ -100,6 +100,8 @@ needed whatever the doc says. These are never screened either:
 - creates, deletes, link fix-ups and index updates;
 - docs in `staleCarried`, whose edit documents code changes from before the range;
 - docs in `tombstones`, which the rolling branch deletes: leaving one alone would leave it deleted;
+- docs whose `source_files` name a file left out of the packed diff (over `max_diff_tokens`): the
+  screen would judge them without that code, while the writer gets its patch;
 - docs over `max_doc_tokens`, which `write-docs` holds back.
 
 A doc in `carried` is read in the rolling branch's version, which is what the PR would leave.

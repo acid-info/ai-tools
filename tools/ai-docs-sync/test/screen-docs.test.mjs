@@ -65,7 +65,7 @@ function setup({ docs, affected, screen = keepAll, ...over }) {
     moveCursor: (why) => moved.push(why),
     mustRefresh: false,
     narrative: 'why',
-    packed: { diff: 'code diff' },
+    packed: { diff: 'code diff', omitted: [] },
     readCurrent: (p) => docs[p] ?? null,
     reviewerRemoved: new Map(),
     staleCarried: [],
@@ -139,6 +139,18 @@ describe('which docs are screened', () => {
     const out = await s.run();
     assert.deepEqual(s.screened, ['fits.md']);
     assert.deepEqual(out.tasks.map((t) => [t.path, t.reason]), affected.map((a) => [a.path, a.reason]));
+  });
+});
+
+describe('a diff over budget', () => {
+  test('a doc that rests on an omitted file goes to the writer unread', async () => {
+    const affected = [{ ...update('a.md'), source_files: ['src/a.js', 'src/big.js'] }, update('b.md')];
+    const screen = (paths) => answer(paths.map((path) => ({ path, keep: false, evidence: 'fine' })));
+    const s = setup({ docs: { 'a.md': '# A', 'b.md': '# B' }, affected, screen, packed: { diff: 'code diff', omitted: ['src/big.js'] } });
+    const out = await s.run();
+    assert.deepEqual(s.screened, ['b.md']);
+    assert.deepEqual(out.tasks, [affected[0]]);
+    assert.deepEqual(s.warnings, []);
   });
 });
 

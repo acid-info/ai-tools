@@ -8,11 +8,13 @@ export async function screenDocs(ctx) {
   const { callModel, carried, cfg, deletes, from, git, guidelines, log, models, moveCursor, mustRefresh, narrative, nominated, packed, readCurrent, staleCarried, tombstones, usage, warn } = ctx;
   const reasons = new Map(nominated.map((a) => [a.path, a.reason]));
   const stale = new Set(staleCarried.map((s) => s.path));
+  const omitted = new Set(packed.omitted);
   const isScreened = (t) =>
     t.action === 'update' &&
     reasons.get(t.path) === t.reason &&
     !stale.has(t.path) &&
     !tombstones.has(t.path) &&
+    !t.source_files.some((f) => omitted.has(f)) &&
     approxTokens(readCurrent(t.path)) <= cfg.max_doc_tokens;
   const docs = ctx.tasks.filter(isScreened).map((t) => ({ ...t, current: readCurrent(t.path), ownDiff: git(['diff', `${from}..HEAD`, '--', t.path]) }));
   const { verdicts, failed } = await checkInBatches(docs, {
