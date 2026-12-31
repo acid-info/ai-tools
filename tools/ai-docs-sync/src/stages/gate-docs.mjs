@@ -6,7 +6,7 @@ import { inboundLinks } from '../links.mjs';
 import { flagBrokenInbound, markNewDocLinks } from '../plan.mjs';
 
 export async function gateDocs(ctx) {
-  const { ROOT, allMarkdown, candidates, carried, cfg, guidelineFiles, heldBack, isEditableDoc, isNewDoc, makeFormatter, readCheckout, readCurrent, reviewerRemoved, tombstones } = ctx;
+  const { ROOT, allMarkdown, candidates, carried, cfg, guidelineFiles, heldBack, isEditableDoc, isNewDoc, makeFormatter, readCheckout, readCurrent, reviewerRemoved, tombstones, unchanged } = ctx;
   // 5.10 gates
   const format = candidates.some((c) => c.action !== 'delete') ? makeFormatter(cfg) : { mode: 'off' };
   const gated = runGates(candidates, {
@@ -19,7 +19,7 @@ export async function gateDocs(ctx) {
     guidelineFiles,
     format,
   });
-  const { dropped } = gated;
+  const dropped = [...unchanged, ...gated.dropped];
   heldBack.push(...gated.orphaned);
   const keptEdits = new Map(gated.kept.filter((k) => k.action !== 'delete').map((k) => [k.path, k.content]));
   const gone = new Set(gated.kept.filter((k) => k.action === 'delete').map((k) => k.path));

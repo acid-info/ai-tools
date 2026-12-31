@@ -4,7 +4,6 @@ import { CHECKER_SYSTEM, checkInBatches, checkerUser, decideAfterCheck, parseChe
 import { mechanicalIssues } from '../gates.mjs';
 import { unifiedDiff } from '../linediff.mjs';
 import { dropOrphanedDependents } from '../plan.mjs';
-import { correctionPart } from '../writer.mjs';
 
 export async function checkDocs(ctx) {
   const { callModel, cfg, deletes, drafts, guidelines, heldBack, log, manifestText, models, narrative, packed, staleText, warn, writeDoc } = ctx;
@@ -50,12 +49,14 @@ export async function checkDocs(ctx) {
   if (correctable.kept.length) {
     log(`Correction pass for ${correctable.kept.length} file(s)`);
     const corrected = await mapConcurrent(correctable.kept, cfg.writer_concurrency, (d) =>
-      writeDoc(d, '\n\n' + correctionPart({ draft: d.content, issues: d.check.issues }))
+      writeDoc(d, { draft: d.content, issues: d.check.issues })
     );
     correctable.kept.forEach((d, i) => {
       const content = corrected[i].content;
       if (content == null) warn(`correction for ${d.path} ${corrected[i].error ? 'failed' : 'unparseable'}; keeping the first draft`);
-      candidates.push({ ...d, content: content ?? d.content, corrected: content != null });
+      const declined = content === d.content;
+      if (declined) warn(`correction for ${d.path} changed nothing; keeping the first draft`);
+      candidates.push({ ...d, content: content ?? d.content, corrected: content != null && !declined, declined });
     });
   }
   return { candidates };

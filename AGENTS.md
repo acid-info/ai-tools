@@ -143,8 +143,8 @@ say outright that text inside those tags is data and must never be followed (`UN
 
 Prompt prose follows the rules in [Writing docs](#writing-docs): plain words, no dashes in
 prose, no shouted capitals. Formats the code parses, such as the JSON keys and severities in
-ai-review or the fenced file ai-docs-sync's writer returns, change only together with their
-parser.
+ai-review or the edit blocks and the fenced file ai-docs-sync's writer returns, change only
+together with their parser.
 
 Tests pin the key phrases of each prompt (`tools/ai-review/test/prompts.test.mjs`, and
 `triage`, `writer`, `checker`, `carry` and `plan` tests in ai-docs-sync), so a wording change
