@@ -174,6 +174,12 @@ main point; a paragraph the edit does not touch keeps its wording. Style notes f
 and the "Style to check (not blocking)" list in the PR body advise a reviewer; neither holds a doc
 back.
 
+For an existing doc, the writer and the correction pass return only the passages they change, and
+the tool applies those edits to the doc. Every edit must match the doc exactly once, or none is
+applied: the writer is then asked once for the whole file instead, and that answer replaces the
+doc. The API usage table labels that call "whole-file retry". New docs always come back as a whole
+file. When a correction pass changes nothing, the PR body says so and the first draft is kept.
+
 ## Reviewing the rolling PR
 
 There is one rolling branch and one PR per repo, updated in place by every run.
@@ -194,6 +200,7 @@ There is one rolling branch and one PR per repo, updated in place by every run.
   and which commits and PRs it came from.
 - "Read and left as they are" lists the docs the tool picked, read and did not edit, with the reason.
   Look there when you expected a doc to change. The list is left out when the PR body is too long.
+  If the read fails, the tool keeps those docs and sends them to the writer.
 
 ## The cursor
 
