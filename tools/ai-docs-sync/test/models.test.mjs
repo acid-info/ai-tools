@@ -6,11 +6,12 @@ import { EFFORT_MODELS, PRICES, effortConfig } from '#core/models.mjs';
 import { DEFAULTS, pickModels } from '../src/config.mjs';
 
 describe('providers', () => {
-  test('triage and checker are OpenAI, the writer is Anthropic, and both keys are required', () => {
+  test('triage and checker are OpenAI, the writer and creator are Anthropic, and both keys are required', () => {
     const models = pickModels({ anthropic: 'a', openai: 'o' });
     assert.deepEqual(models.triage, { provider: 'openai', model: 'gpt-6-luna', effort: 'low' });
-    assert.deepEqual(models.writer, { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'medium' });
-    assert.deepEqual(models.checker, { provider: 'openai', model: 'gpt-6-sol', effort: 'medium' });
+    assert.deepEqual(models.writer, { provider: 'anthropic', model: 'claude-sonnet-5-6', effort: 'medium' });
+    assert.deepEqual(models.creator, { provider: 'anthropic', model: 'claude-opus-5-6', effort: 'medium' });
+    assert.deepEqual(models.checker, { provider: 'openai', model: 'gpt-6-luna', effort: 'high' });
     assert.throws(() => pickModels({ anthropic: 'a' }), /OPENAI_API_KEY/);
     assert.throws(() => pickModels({ openai: 'o' }), /ANTHROPIC_API_KEY/);
     assert.throws(() => pickModels({}), /Missing required env var/);

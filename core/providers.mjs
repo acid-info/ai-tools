@@ -1,6 +1,6 @@
 import { API } from './api.mjs';
 import { fetchRetry, parseSse } from './http.mjs';
-import { effortConfig } from './models.mjs';
+import { EXPLICIT_CACHE_MODELS, effortConfig } from './models.mjs';
 
 // One user turn. `blocks` is an array of { text, cache } where cache=true places a breakpoint.
 export async function anthropicCall({ fetch: f, apiKey, model, system, blocks, maxTokens, effort, stream = false, timeoutMs = 600_000, retry = {} }) {
@@ -67,6 +67,7 @@ export async function openaiCall({ fetch: f, apiKey, model, system, blocks, maxT
         model,
         max_output_tokens: maxTokens,
         ...effortConfig(model, effort),
+        ...(EXPLICIT_CACHE_MODELS.test(model) ? { prompt_cache_options: { mode: 'explicit' } } : {}),
         input: [
           ...(system ? [{ role: 'system', content: system }] : []),
           { role: 'user', content: blocks.map((b) => b.text).join('\n\n') },
@@ -86,9 +87,10 @@ export async function openaiCall({ fetch: f, apiKey, model, system, blocks, maxT
     data.output_text ||
     '';
   const cached = data.usage?.input_tokens_details?.cached_tokens ?? 0;
+  const cacheWrite = data.usage?.input_tokens_details?.cache_write_tokens ?? 0;
   return {
     text,
-    usage: { input: (data.usage?.input_tokens ?? 0) - cached, cacheRead: cached, cacheWrite: 0, output: data.usage?.output_tokens ?? 0 },
+    usage: { input: (data.usage?.input_tokens ?? 0) - cached - cacheWrite, cacheRead: cached, cacheWrite, output: data.usage?.output_tokens ?? 0 },
     stopReason: data.incomplete_details?.reason ?? data.status,
     truncated: data.incomplete_details?.reason === 'max_output_tokens',
   };

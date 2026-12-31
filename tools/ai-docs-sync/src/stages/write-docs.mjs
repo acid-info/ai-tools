@@ -8,7 +8,7 @@ import { WRITER_SYSTEM, parseWriterOutput, writerDocPart, writerPrefix } from '.
 
 export async function writeDocs(ctx) {
   const { callModel, cfg, decisions, deletedPaths, deletes, earlierByPath, guidelines, heldBack, indexTasks, log, manifest, models, narrative, packed, patches, readCurrent, reviewerRemoved, staleText, tasks, warn } = ctx;
-  // 5.8 writer, one call per doc, cached prefix, concurrency of three
+  // 5.8 writer, one call per doc, a shared prefix, concurrency of three
   const prefix = writerPrefix({
     guidelines: guidelines.text,
     narrative,
@@ -40,20 +40,35 @@ export async function writeDocs(ctx) {
       exemplar: a.exemplar ? { path: a.exemplar.path, content: readCurrent(a.exemplar.path) } : null,
       exemplarTokens: cfg.max_doc_tokens / 2,
     });
+  const specFor = (a) => (a.action === 'create' ? models.creator : models.writer);
+  const planned = [...writable, ...indexTasks].map((a) => specFor(a).model);
+  const cached = new Set(planned.filter((model, i) => planned.indexOf(model) !== i));
   // { content } with content null when unparseable, or { error } once the call's retries are spent.
   const writeDoc = async (a, extra = '') => {
+    const spec = specFor(a);
     try {
-      const r = await callModel(models.writer, `writer ${a.path}`, {
+      const r = await callModel(spec, `writer ${a.path}`, {
         system: WRITER_SYSTEM,
-        blocks: [{ text: prefix, cache: true }, { text: docPart(a) + extra }],
+        blocks: [{ text: prefix, cache: cached.has(spec.model) }, { text: docPart(a) + extra }],
         maxTokens: cfg.writer_max_tokens,
-        stream: models.writer.provider === 'anthropic',
+        stream: spec.provider === 'anthropic',
       });
       return { content: parseWriterOutput(r.text) };
     } catch (error) {
       warn(`writer ${a.path} failed (${error.message})`);
       return { error };
     }
+  };
+  const warmed = new Set();
+  const writeWave = async (wave) => {
+    const first = wave.filter((a) => {
+      const { model } = specFor(a);
+      return !warmed.has(model) && warmed.add(model);
+    });
+    const results = new Map();
+    for (const batch of [first, wave.filter((a) => !first.includes(a))])
+      await mapConcurrent(batch, cfg.writer_concurrency, async (a) => results.set(a, await writeDoc(a)));
+    return wave.map((a) => results.get(a));
   };
   const drafts = [];
   const collect = (wave, written) =>
@@ -62,10 +77,9 @@ export async function writeDocs(ctx) {
       else if (written[i].content == null) heldBack.push({ path: a.path, reason: 'writer output could not be parsed as a fenced file' });
       else drafts.push({ ...a, content: written[i].content, current: readCurrent(a.path) });
     });
-  // Wave 1, every triage task and link fix-up. The first call alone warms the cached prefix; the
-  // rest run three at a time against it.
-  const written = writable.length ? [await writeDoc(writable[0])] : [];
-  written.push(...(await mapConcurrent(writable.slice(1), cfg.writer_concurrency, (a) => writeDoc(a))));
+  // Wave 1, every triage task and link fix-up. The first call of each model warms its cached
+  // prefix; the rest run three at a time against it.
+  const written = await writeWave(writable);
   // Nothing written and an outage among the causes: fail so the cursor stays put and a later run
   // retries. A request-specific failure (a 400, a timeout) would fail every run, so it is held back.
   if (written.length && written.every((w) => w.error) && written.some((w) => isTransientError(w.error)))
@@ -77,7 +91,7 @@ export async function writeDocs(ctx) {
   const writable2 = wave2.tasks.filter(fits);
   if (writable2.length) {
     log(`Writer: ${writable2.length} index update(s)`);
-    collect(writable2, await mapConcurrent(writable2, cfg.writer_concurrency, (a) => writeDoc(a)));
+    collect(writable2, await writeWave(writable2));
   }
   log(`Writer: ${drafts.length} draft(s)` + (heldBack.length ? `, ${heldBack.length} held back` : ''));
   return { writeDoc, drafts };

@@ -64,13 +64,16 @@ describe('model calls over fetch', () => {
     let sent;
     const fetch = async (url, init) => {
       sent = JSON.parse(init.body);
-      return { ok: true, status: 200, json: async () => ({ output: [{ content: [{ type: 'output_text', text: '{"files":[]}' }] }], usage: { input_tokens: 50, output_tokens: 5, input_tokens_details: { cached_tokens: 20 } }, status: 'completed' }) };
+      return { ok: true, status: 200, json: async () => ({ output: [{ content: [{ type: 'output_text', text: '{"files":[]}' }] }], usage: { input_tokens: 50, output_tokens: 5, input_tokens_details: { cached_tokens: 20, cache_write_tokens: 10 } }, status: 'completed' }) };
     };
     const r = await openaiCall({ fetch, apiKey: 'k', model: 'gpt-6-luna', system: 'S', blocks: [{ text: 'a' }, { text: 'b' }], maxTokens: 100, effort: 'low' });
     assert.equal(r.text, '{"files":[]}');
-    assert.deepEqual(r.usage, { input: 30, cacheRead: 20, cacheWrite: 0, output: 5 });
+    assert.deepEqual(r.usage, { input: 20, cacheRead: 20, cacheWrite: 10, output: 5 });
     assert.equal(sent.input[1].content, 'a\n\nb');
     assert.deepEqual(sent.reasoning, { effort: 'low' });
+    assert.deepEqual(sent.prompt_cache_options, { mode: 'explicit' });
+    await openaiCall({ fetch, apiKey: 'k', model: 'gpt-5.3-codex', system: 'S', blocks: [{ text: 'a' }], maxTokens: 100 });
+    assert.equal('prompt_cache_options' in sent, false);
   });
 
   test('failures carry their status; outages are transient, request problems and timeouts are not', async () => {

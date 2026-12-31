@@ -59,8 +59,8 @@ always the same version; `core/` has no version of its own.
 | `api.mjs` | Base URLs and API versions for GitHub, Anthropic and OpenAI. |
 | `http.mjs` | `fetchRetry`: per-attempt timeout, one retry with backoff on a 5xx, 429, 529 or network error; a timeout is not retried. SSE parsing. |
 | `github.mjs` | REST client for one token, with pagination. |
-| `providers.mjs` | `anthropicCall` and `openaiCall`: one request shape for both providers. |
-| `models.mjs` | `PRICES`, `EFFORT_MODELS` and `REASONING_MODELS` (effort gating), `costOf`. |
+| `providers.mjs` | `anthropicCall` and `openaiCall`: one request shape for both providers. Only `anthropicCall` caches prompts: `openaiCall` turns off OpenAI's default cache writes on models that allow it. |
+| `models.mjs` | `PRICES`, `EFFORT_MODELS` and `REASONING_MODELS` (effort gating), `EXPLICIT_CACHE_MODELS` (OpenAI cache mode), `costOf`. |
 | `usage.mjs` | Per-call usage log and the API usage table both tools render. |
 | `guidelines.mjs` | Guideline loading. `AGENTS.md` loads the root file plus one in every directory above a changed file. |
 | `paths.mjs` | Built-in ignores, glob matching, path canonicalisation. |

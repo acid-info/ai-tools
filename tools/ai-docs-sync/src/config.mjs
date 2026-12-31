@@ -7,15 +7,17 @@ export const VERSION = '1.0.0';
 // check EFFORT_MODELS in core/models.mjs: all three or the cost line and effort silently drift.
 export const DEFAULTS = {
   triage_model: 'gpt-6-luna',
-  writer_model: 'claude-opus-5-5',
-  checker_model: 'gpt-6-sol',
+  writer_model: 'claude-sonnet-5-6',
+  create_model: 'claude-opus-5-6',
+  checker_model: 'gpt-6-luna',
   triage_effort: 'low',
   writer_effort: 'medium',
-  checker_effort: 'medium',
+  create_effort: 'medium',
+  checker_effort: 'high',
   max_diff_tokens: 60_000,
   max_doc_tokens: 16_000,
   writer_max_tokens: 32_000,
-  response_max_tokens: 16_000,
+  response_max_tokens: 32_000,
   writer_concurrency: 3,
   max_commits: 250,
   max_pr_lookups: 50,
@@ -124,6 +126,7 @@ export function pickModels({ anthropic, openai }, d = DEFAULTS) {
   return {
     triage: { provider: 'openai', model: d.triage_model, effort: d.triage_effort },
     writer: { provider: 'anthropic', model: d.writer_model, effort: d.writer_effort },
+    creator: { provider: 'anthropic', model: d.create_model, effort: d.create_effort },
     checker: { provider: 'openai', model: d.checker_model, effort: d.checker_effort },
   };
 }

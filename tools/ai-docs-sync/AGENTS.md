@@ -47,8 +47,11 @@ at startup, so child processes never inherit them.
    reviewer decisions into this run (see [Rolling branch](#rolling-branch)).
 4. `read-docs`: the manifest of editable docs and the guideline files.
 5. `triage-docs`: the triage model picks docs to update, create or delete.
-6. `write-docs`: the writer model rewrites or creates each doc, up to `writer_concurrency` at a
-   time. A second wave links new docs from an index.
+6. `write-docs`: `writer_model` rewrites each doc and `create_model` writes each new one, up to
+   `writer_concurrency` at a time. A second wave links new docs from an index. A correction goes to
+   the model that wrote the draft. The Anthropic cache is per model, so the shared prefix gets a
+   cache breakpoint only for a model with more than one call planned across the two waves; that
+   model's first call runs before its others to warm it.
 7. `check-docs`: the checker model reviews every rewrite, create and delete, with the guideline
    files in `<guidelines>`. Before its verdict is acted on, `mechanicalIssues` adds the dashes and
    attribution it finds on added lines as `must` issues. The stage can demand at most one
@@ -286,7 +289,9 @@ Edit `DEFAULTS` in `src/config.mjs`, then check two places in `core/models.mjs`,
 shares:
 
 1. `PRICES`: add the new model, or the cost line reports it as unpriced and leaves it out of the
-   total.
+   total. Set `cacheRead` when cache reads do not cost a tenth of input, and `long` when the vendor
+   charges more above a prompt size: `over` is the threshold in tokens (cached ones included), `in`
+   multiplies the input and cache rates, `out` the output rate.
 2. `EFFORT_MODELS` and `REASONING_MODELS`: regexes gating Anthropic `output_config.effort` and
    OpenAI `reasoning.effort`. A model that does not match silently loses its effort config
    rather than erroring.
