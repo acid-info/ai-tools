@@ -130,8 +130,9 @@ touches), so these rules also steer the edits it proposes here.
 ## Writing prompts
 
 Prompts live in the tool that sends them: ai-review's in `src/prompts.mjs`, ai-docs-sync's next
-to the stage that uses them (`TRIAGE_SYSTEM` in `src/triage.mjs`, `WRITER_SYSTEM` in
-`src/writer.mjs`, `CHECKER_SYSTEM` in `src/checker.mjs`, shared blocks in `src/prompting.mjs`).
+to the stage that uses them (`TRIAGE_SYSTEM` in `src/triage.mjs`, `SCREEN_SYSTEM` in
+`src/screen.mjs`, `WRITER_SYSTEM` in `src/writer.mjs`, `CHECKER_SYSTEM` in `src/checker.mjs`,
+shared blocks in `src/prompting.mjs`).
 The rules for how a tool writes belong in its prompts too, not in `core/`.
 
 The system prompt holds the instructions. Anything read from a repository (diffs, docs, commit

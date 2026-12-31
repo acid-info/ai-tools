@@ -94,6 +94,7 @@ export function renderPrBody({
   heldBack = [],
   suggestedDeletes = [],
   omittedDiff = [],
+  leftAsIs = [],
   outline = [],
   usage = { entries: [], total: 0, unpriced: [] },
   runs = [],
@@ -197,6 +198,7 @@ export function renderPrBody({
         suggestedDeletes.map((d) => (detail ? `- ${inlineCode(d.path)}: ${defuse(d.reason)}${d.why ? ` (${defuse(d.why)})` : ''}` : `- ${inlineCode(d.path)}`))
       ),
       ...sec('Diff not shown to the models (over budget)', omittedDiff.slice(0, 100).map((p) => `- ${inlineCode(p)}`)),
+      ...(notes ? sec('Read and left as they are', leftAsIs.map((d) => `- ${inlineCode(d.path)}${d.evidence ? `: ${defuse(d.evidence)}` : ''}`)) : []),
     ];
     return { head: head.join('\n'), rest };
   };

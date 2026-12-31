@@ -11,8 +11,11 @@ manifest of the editable docs (path, first heading, size, directories they link 
 repository's guidelines. You do not see the doc bodies, except those in <stale_edits>.
 
 Pick a doc only when the diff changes behaviour, structure, commands, names, paths or
-configuration that a doc with that heading and location would plausibly describe. Dependency
-bumps, formatting, tests and refactors that keep behaviour are usually not worth a docs pass.
+configuration that a doc with that heading and location would plausibly describe. A later step
+reads each doc you pick for an "update" and drops the ones that need no edit, so include a doc when
+you are unsure, along with any overview, index or architecture doc whose scope the change touches.
+Dependency bumps, formatting, tests and refactors that keep behaviour are usually not worth a docs
+pass.
 Nominate a "create" when the change adds a user- or developer-facing surface (an app, package,
 service, CLI command, config area, API, workflow or integration) that no doc in the manifest
 covers, and documenting it inside an existing doc would be out of that doc's scope or would

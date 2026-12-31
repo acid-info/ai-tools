@@ -6,9 +6,10 @@ import { EFFORT_MODELS, PRICES, effortConfig } from '#core/models.mjs';
 import { DEFAULTS, pickModels } from '../src/config.mjs';
 
 describe('providers', () => {
-  test('triage and checker are OpenAI, the writer and creator are Anthropic, and both keys are required', () => {
+  test('triage, the screener and the checker are OpenAI, the writer and creator are Anthropic, and both keys are required', () => {
     const models = pickModels({ anthropic: 'a', openai: 'o' });
-    assert.deepEqual(models.triage, { provider: 'openai', model: 'gpt-6-luna', effort: 'low' });
+    assert.deepEqual(models.triage, { provider: 'openai', model: 'gpt-6-luna', effort: 'medium' });
+    assert.deepEqual(models.screener, { provider: 'openai', model: 'gpt-6-luna', effort: 'medium' });
     assert.deepEqual(models.writer, { provider: 'anthropic', model: 'claude-sonnet-5-6', effort: 'medium' });
     assert.deepEqual(models.creator, { provider: 'anthropic', model: 'claude-opus-5-6', effort: 'medium' });
     assert.deepEqual(models.checker, { provider: 'openai', model: 'gpt-6-luna', effort: 'high' });

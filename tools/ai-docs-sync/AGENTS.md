@@ -22,7 +22,7 @@ consumer guide is [README.md](README.md).
 | `src/carry.mjs` | Carrying rolling-branch edits forward, and reviewer decisions. |
 | `src/manifest.mjs`, `src/links.mjs` | The doc manifest and relative-link handling. |
 | `src/plan.mjs` | Delete, create and link-fix planning after triage. |
-| `src/triage.mjs`, `src/writer.mjs`, `src/checker.mjs` | Each model stage's prompt, input builder and output parser. |
+| `src/triage.mjs`, `src/screen.mjs`, `src/writer.mjs`, `src/checker.mjs` | Each model stage's prompt, input builder and output parser. |
 | `src/gates.mjs`, `src/linediff.mjs` | The mechanical gates and the line diff they use. |
 | `src/publish.mjs`, `src/pr-body.mjs` | Commit message, PR marker and PR body. |
 | `src/commit.mjs` | Creating the signed rolling-branch commit through the Git Data API. Takes `gh` and `git` as arguments. |
@@ -47,24 +47,27 @@ at startup, so child processes never inherit them.
    reviewer decisions into this run (see [Rolling branch](#rolling-branch)).
 4. `read-docs`: the manifest of editable docs and the guideline files.
 5. `triage-docs`: the triage model picks docs to update, create or delete.
-6. `write-docs`: `writer_model` rewrites each doc and `create_model` writes each new one, up to
+6. `screen-docs`: `screen_model` reads the docs triage picked for an update, before the writer is
+   paid (see [Screen](#screen)). Ends the run (moving the cursor) when nothing is left to write or
+   delete and the open PR needs no refresh.
+7. `write-docs`: `writer_model` rewrites each doc and `create_model` writes each new one, up to
    `writer_concurrency` at a time. A second wave links new docs from an index. A correction goes to
    the model that wrote the draft. The Anthropic cache is per model, so the shared prefix gets a
    cache breakpoint only for a model with more than one call planned across the two waves; that
    model's first call runs before its others to warm it.
-7. `check-docs`: the checker model reviews every rewrite, create and delete, with the guideline
+8. `check-docs`: the checker model reviews every rewrite, create and delete, with the guideline
    files in `<guidelines>`. Before its verdict is acted on, `mechanicalIssues` adds the dashes and
    attribution it finds on added lines as `must` issues. The stage can demand at most one
    correction pass of a rewrite, or drop a create or delete.
-8. `gate-docs`: the mechanical gates.
-9. `report`: logs the result, and ends the run (moving the cursor) when nothing survived.
-10. `publish`: renders the commit message, PR title and PR body, pushes the rolling branch,
+9. `gate-docs`: the mechanical gates.
+10. `report`: logs the result, and ends the run (moving the cursor) when nothing survived.
+11. `publish`: renders the commit message, PR title and PR body, pushes the rolling branch,
     opens or updates the PR, requests `reviewers` (users and teams in separate calls, so the
     Actions token, which cannot see teams, still requests the users; the PR author, who is the
     `DOCS_SYNC_TOKEN` user when one is set, is left out since GitHub refuses that request; a failed
     request logs a warning and the run carries on), sets the commit status and moves the cursor.
 
-Every affected doc is written; there is no per-run cap.
+Every affected doc the screen keeps is written; there is no per-run cap.
 
 ### Partial clone
 
@@ -81,6 +84,33 @@ Every other git call runs with `GIT_NO_LAZY_FETCH=1`. A diff over a range nobody
 the run instead of asking GitHub for the contents without credentials, which a private repo
 refuses, and a cursor commit that is not in the clone still counts as "not an ancestor". `gitOk`
 turns any git failure into `false`, so only use it for commands that read commits and trees.
+
+### Screen
+
+Triage sees no doc bodies and `read-changes` leaves doc files out of the diff, so triage cannot
+know that the author already updated a doc. The screen gets the guidelines, the narrative and the
+packed diff, then for each doc triage's reason, the doc's own diff over the range in
+`<already_changed>` and its text in `<current>`. A renamed doc is compared with its old path, so
+only its edited lines show, and a rename without edits counts as not touched. Docs are batched with `checkInBatches` and
+`checker_batch_tokens`, like the checker's.
+
+It reads only updates whose reason is still the one triage wrote. `applyInboundLinks` and
+`planCreates` add a note to the reason of a doc that must also fix or gain a link, and that edit is
+needed whatever the doc says. These are never screened either:
+
+- creates, deletes, link fix-ups and index updates;
+- docs in `staleCarried`, whose edit documents code changes from before the range;
+- docs in `tombstones`, which the rolling branch deletes: leaving one alone would leave it deleted;
+- docs whose `source_files` name a file left out of the packed diff (over `max_diff_tokens`): the
+  screen would judge them without that code, while the writer gets its patch;
+- docs over `max_doc_tokens`, which `write-docs` holds back.
+
+A doc in `carried` is read in the rolling branch's version, which is what the PR would leave.
+
+Only an explicit `keep: false` drops a doc. It is logged with its evidence and listed in the PR
+body, except a carried doc: its earlier edit stays in the PR, so it is listed as carried forward.
+For a kept doc the evidence, which quotes the wrong line or names the missing fact, replaces
+triage's reason for the writer, the checker and the PR body; empty evidence leaves the reason.
 
 ### Creates
 
@@ -145,8 +175,10 @@ dash, each with its line numbers.
 
 Every GitHub and model call has a timeout and is retried once, with backoff, on a 5xx, 429 or
 529. A second failure fails the run and leaves the cursor, so the next push picks the range up
-again. Two exceptions:
+again. Three exceptions:
 
+- A screen failure, an outage included, unparseable output or a doc missing from the answer keeps
+  the doc for the writer, with a warning.
 - A checker failure leaves the edits unchecked. Dashes and attribution that `mechanicalIssues`
   finds still send the file to the correction pass.
 - A writer failure holds back only that doc, unless no writer call succeeded and at least one
@@ -156,11 +188,12 @@ again. Two exceptions:
 ## Prompts
 
 Each model stage owns its prompt next to the input builder and output parser that go with it:
-`TRIAGE_SYSTEM` and `triageUser` in `src/triage.mjs`, `WRITER_SYSTEM`, `writerPrefix`,
-`writerDocPart` and `correctionPart` in `src/writer.mjs`, `CHECKER_SYSTEM` and `checkerUser` in
-`src/checker.mjs`. Two constants are shared: `DOC_STYLE` in `src/prompting.mjs` holds the writing
-rules for any doc text, and `UNTRUSTED` marks repository text as data. Prompts stay in the tool
-rather than in `core/`, because no other tool shares them.
+`TRIAGE_SYSTEM` and `triageUser` in `src/triage.mjs`, `SCREEN_SYSTEM` and `screenUser` in
+`src/screen.mjs`, `WRITER_SYSTEM`, `writerPrefix`, `writerDocPart` and `correctionPart` in
+`src/writer.mjs`, `CHECKER_SYSTEM` and `checkerUser` in `src/checker.mjs`. Two constants are
+shared: `DOC_STYLE` in `src/prompting.mjs` holds the writing rules for any doc text, and
+`UNTRUSTED` marks repository text as data. Prompts stay in the tool rather than in `core/`,
+because no other tool shares them.
 
 `DOC_STYLE` gives way to the consumer. The docs in `<guidelines>` (the consumer's `AGENTS.md` plus
 any nested one above a changed file) and the voice of the doc and its neighbours win over the
@@ -186,7 +219,8 @@ also pins the `DOC_STYLE` precedence paragraph and both hard rules, that `WRITER
 `DOC_STYLE` and no "two hyphens" instruction, that the checker no longer lists "model or vendor
 names" as a violation, that `correctionPart` applies style notes only to lines already changed,
 that `checkerUser` renders `<guidelines>` first, the secret rule and its carve-out in
-`WRITER_SYSTEM` with the matching `must` paragraph in `CHECKER_SYSTEM`, and the four-backtick
+`WRITER_SYSTEM` with the matching `must` paragraph in `CHECKER_SYSTEM`, that `TRIAGE_SYSTEM` names
+the later read while `SCREEN_SYSTEM` judges the text and not the reason, and the four-backtick
 output contract that `parseWriterOutput` depends on.
 
 Other suites pin phrases the parsers and the plan rely on: the JSON action shape in
@@ -244,21 +278,23 @@ tree before use.
 ## PR body
 
 The body opens with the range line, then lists deleted docs, reviewer changes, new docs and
-edited docs in that order. Each file line gives the path and, after a colon, the triage reason,
-followed by the checker's verdict and issues and whether a correction pass addressed them.
+edited docs in that order. Each file line gives the path and, after a colon, the reason (the
+screen's evidence when there is any, else triage's), followed by the checker's verdict and issues
+and whether a correction pass addressed them.
 `checkerLines` lists issues from the dash and attribution check (`source: 'style'`) apart from the
 checker's, so a reviewer can tell a regex finding from a model's judgement, and new and edited
 docs add the `describeDashFixes` line when gate 4 replaced or left a dash. Then come carried and
 discarded changes, held-back files and their gate, new links, raw HTML and vendor names, "Style to
-check (not blocking)" with each doc's `style` flag, suggested deletions, the commits and PRs in
+check (not blocking)" with each doc's `style` flag, suggested deletions, code files left out
+of the diff, "Read and left as they are" with the docs the screen dropped, the commits and PRs in
 the range, and API cost. A guideline-file edit or delete is bannered at the top with its diff,
 capped at 8,000 characters.
 
 - Everything model- or narrative-derived is defused: no live `@mentions`, no closing keywords,
   no raw HTML.
 - Capped at `PR_BODY_MAX` (60,000 characters). Over it, detail is shed in steps: narrative,
-  checker notes, flags, per-file detail, then non-deleted file lines. Deleted paths and reviewer
-  changes are never cut.
+  checker notes and the docs left as they are, flags, per-file detail, then non-deleted file
+  lines. Deleted paths and reviewer changes are never cut.
 - A hidden `<!-- ai-docs-sync {...} -->` marker keeps up to `MARKER_RUNS` (20) runs within
   `MARKER_MAX_CHARS` (20,000), oldest dropped first. It is informational only and never drives
   control flow; the rolling PR is located by head and base.
@@ -315,7 +351,7 @@ GITHUB_TOKEN=$(gh auth token) REPO=owner/name TARGET_BRANCH=develop SINCE=<sha> 
 | Env | Effect |
 | --- | --- |
 | `SINCE` | Start of the range; must be an ancestor of the target head. Skips the cursor read. |
-| `TRIAGE_ONLY=1` | Stops after triage and never writes. With junk API keys every free step runs (range, changed files, narrative, packed diff, carry-forward, manifest, guidelines) and the run dies at a 401 having spent nothing. |
+| `TRIAGE_ONLY=1` | Stops after triage, before the screen, and never writes. With junk API keys every free step runs (range, changed files, narrative, packed diff, carry-forward, manifest, guidelines) and the run dies at a 401 having spent nothing. |
 | `DRY_RUN=1` | Runs the model calls and gates (paid), prints the branch, diffs, PR title and body and the reviewers it would request, and moves the cursor. Pushes no branch, touches no PR. |
 | `DEBUG=1` | Logs every model's raw output and stack traces to stderr. |
 | `PUSH_BEFORE`, `PUSH_FORCED` | From the push event; used only when there is no cursor ref. |
@@ -331,7 +367,10 @@ directly, so workflow changes have to be proved on a real push in a consumer rep
 Each pure module has a suite in `test/`. `test/helpers.mjs` provides `CFG_TEXT` and `cfg()` (a
 representative consumer config) and `tmpRepo(files)`, which writes a throwaway tree to a temp
 directory. `publish.test.mjs` pins the exact marker shape and `config.test.mjs` pins
-`STATUS_CONTEXT`, since both are consumer contracts.
+`STATUS_CONTEXT`, since both are consumer contracts. `screen-docs.test.mjs` runs `triageDocs` and
+`screenDocs` with a fake model, so which docs are screened is tested against the real planning, and
+runs every stage after `pick-range` on a temporary git repo to check what a dropped carried doc
+leaves in the commit and the PR body.
 
 ## Consumer contracts
 

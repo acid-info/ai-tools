@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 
 import { CHECKER_SYSTEM, checkerUser } from '../src/checker.mjs';
 import { DOC_STYLE, UNTRUSTED } from '../src/prompting.mjs';
+import { SCREEN_SYSTEM } from '../src/screen.mjs';
 import { TRIAGE_SYSTEM } from '../src/triage.mjs';
 import { WRITER_SYSTEM, correctionPart } from '../src/writer.mjs';
 
-const PROMPTS = { DOC_STYLE, UNTRUSTED, TRIAGE_SYSTEM, WRITER_SYSTEM, CHECKER_SYSTEM };
+const PROMPTS = { DOC_STYLE, UNTRUSTED, TRIAGE_SYSTEM, SCREEN_SYSTEM, WRITER_SYSTEM, CHECKER_SYSTEM };
 
 // Quoted examples ("--", " - ") and code spans may name a dash; the prose around them may not.
 const prose = (text) => text.replace(/"[^"\n]*"/g, '""').replace(/`+[^`\n]*`+/g, '``');
@@ -51,6 +52,15 @@ describe('prompt text', () => {
   test('triage asks a create to name its one job and reader, in plain words', () => {
     assert.match(TRIAGE_SYSTEM, /Its reason names the new doc's one job/);
     assert.match(TRIAGE_SYSTEM, /Reasons are posted in the pull request/);
+  });
+
+  test('triage nominates widely because the screen reads each doc, and the screen judges the text', () => {
+    assert.match(TRIAGE_SYSTEM, /A later step\nreads each doc you pick for an "update"[^]*so include a doc when\nyou are unsure/);
+    assert.match(SCREEN_SYSTEM, /When <already_changed> shows edits, the author has updated this doc for this change\./);
+    assert.match(SCREEN_SYSTEM, /Judge the\ntext, not the reason/);
+    assert.match(SCREEN_SYSTEM, /"evidence": "[^"]+", "keep": true \| false/);
+    assert.ok(SCREEN_SYSTEM.includes(UNTRUSTED));
+    assert.ok(UNTRUSTED.includes('<already_changed>'));
   });
 
   test('the checker judges style without blocking on it, and leaves dashes to code', () => {

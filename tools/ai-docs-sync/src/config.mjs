@@ -7,10 +7,12 @@ export const VERSION = '1.0.0';
 // check EFFORT_MODELS in core/models.mjs: all three or the cost line and effort silently drift.
 export const DEFAULTS = {
   triage_model: 'gpt-6-luna',
+  screen_model: 'gpt-6-luna',
   writer_model: 'claude-sonnet-5-6',
   create_model: 'claude-opus-5-6',
   checker_model: 'gpt-6-luna',
-  triage_effort: 'low',
+  triage_effort: 'medium',
+  screen_effort: 'medium',
   writer_effort: 'medium',
   create_effort: 'medium',
   checker_effort: 'high',
@@ -125,6 +127,7 @@ export function pickModels({ anthropic, openai }, d = DEFAULTS) {
   if (missing.length) throw new Error(`Missing required env var(s): ${missing.join(', ')}`);
   return {
     triage: { provider: 'openai', model: d.triage_model, effort: d.triage_effort },
+    screener: { provider: 'openai', model: d.screen_model, effort: d.screen_effort },
     writer: { provider: 'anthropic', model: d.writer_model, effort: d.writer_effort },
     creator: { provider: 'anthropic', model: d.create_model, effort: d.create_effort },
     checker: { provider: 'openai', model: d.checker_model, effort: d.checker_effort },

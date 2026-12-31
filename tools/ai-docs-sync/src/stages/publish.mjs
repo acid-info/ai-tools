@@ -12,7 +12,7 @@ import { renderPrBody } from '../pr-body.mjs';
 import { commitMessage, commitScope, lastRunFor, prTitle, regenerateFrom, reviewRequestFor } from '../publish.mjs';
 
 export async function publish(ctx) {
-  const { DRY_RUN, REPO, RUN_URL, TARGET_BRANCH, capped, carried, carryBase, cfg, commits, count, decisions, delPlan, dropped, findOpenPr, from, gh, ghCommit, git, head, heldBack, isNewDoc, kept, keptDeletes, keptPaths, linked, log, moveCursor, openPr, packed, prevRuns, prs, pushUrl, pushWithToken, remoteSha, reviewer, reviewerRemoved, staleCarried, tombstones, treeEntry, usage, warn } = ctx;
+  const { DRY_RUN, REPO, RUN_URL, TARGET_BRANCH, capped, carried, carryBase, cfg, commits, count, decisions, delPlan, dropped, findOpenPr, from, gh, ghCommit, git, head, heldBack, isNewDoc, kept, keptDeletes, keptPaths, leftAsIs, linked, log, moveCursor, openPr, packed, prevRuns, prs, pushUrl, pushWithToken, remoteSha, reviewer, reviewerRemoved, staleCarried, tombstones, treeEntry, usage, warn } = ctx;
   const scope = commitScope(cfg.branch);
   const carriedOnly = [...carried.keys()].filter((p) => !keptPaths.has(p));
   const carriedDeletesOnly = [...tombstones].filter((p) => !keptPaths.has(p));
@@ -38,6 +38,7 @@ export async function publish(ctx) {
     heldBack,
     suggestedDeletes: delPlan.suggested,
     omittedDiff: packed.omitted,
+    leftAsIs,
     outline: narrativeOutline({ commits, linked, prs }),
     usage: { entries: usage.entries, total: usage.total(), unpriced: usage.unpriced() },
     runs: [...prevRuns, { at: new Date().toISOString(), from, to: head, files: [...keptPaths] }],

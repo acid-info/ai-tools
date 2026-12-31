@@ -1,9 +1,10 @@
 # ai-docs-sync
 
 Keeps a repo's documentation in step with its code. On every push to the target branch it reads
-the code diff, the commit messages and any linked PRs, decides which docs are affected, and
-updates, creates or deletes them. A second model checks every change, mechanical gates run, and
-the result lands in a single rolling pull request. Humans merge it.
+the code diff, the commit messages and any linked PRs, picks the docs that may be affected, reads
+them to leave out those that need no edit, and updates, creates or deletes the rest. A second model
+checks every change, mechanical gates run, and the result lands in a single rolling pull request.
+Humans merge it.
 
 ## Adding it to a repo
 
@@ -71,7 +72,7 @@ Then add a [configuration](#configuration) file on the target branch.
 | Secret | Required |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Yes. The writer calls Claude Sonnet 5.6, and Claude Opus 5.6 for new docs. |
-| `OPENAI_API_KEY` | Yes. Triage and the checker call GPT-6 Luna. |
+| `OPENAI_API_KEY` | Yes. Triage, the read of each picked doc and the checker call GPT-6 Luna. |
 | `DOCS_SYNC_TOKEN` | No. Escape hatch, see below. |
 
 `GITHUB_TOKEN` is enough with **one repo setting**: an admin enables "Allow GitHub Actions to
@@ -189,8 +190,10 @@ There is one rolling branch and one PR per repo, updated in place by every run.
   with how to undo each.
 - To reject a new doc, delete it and revert the index doc's link to it in the same commit. The tool
   will not create it again while the PR stays open.
-- The PR body explains every change: why the doc was picked, what the checker said, and which
-  commits and PRs it came from.
+- The PR body explains every change: what was wrong or missing in the doc, what the checker said,
+  and which commits and PRs it came from.
+- "Read and left as they are" lists the docs the tool picked, read and did not edit, with the reason.
+  Look there when you expected a doc to change. The list is left out when the PR body is too long.
 
 ## The cursor
 
